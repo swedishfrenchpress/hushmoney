@@ -13,21 +13,21 @@ import { footer } from '../footer';
 import { intro } from './intro';
 import { makeOrb, type Orb } from '../listen/orb';
 import { splitTitle } from './letters';
+import { pyramid } from './pyramid';
 import { TitleBells } from './titlebells';
 import { scoreOf } from './score';
-import { notesOf, Stave } from './stave';
 import { Waves } from './waves';
 import { MACHINES } from './machines';
 import { Cast } from './machines/cast';
-import { compose, HEIGHT, pitches, WIDTH, type Machine } from './machines/machine';
+import { compose, HEIGHT, WIDTH, type Machine } from './machines/machine';
 import { render } from './machines/synth';
 
-// The laptop: a QR code that opens the listener on a phone, and three old
-// machines. Tap one and it takes the whole screen and sings: its own noises,
-// then the data with the song's tune beneath it, while the sound is drawn
-// leaving it in rings and the song's real tones scroll across a stave. It sings
-// the same song every couple of seconds until a phone claims the coins, which
-// it sees at the mint the moment it happens (NUT-17).
+// The laptop: a strip of four frames under the title. The first holds a QR code
+// that opens the listener on a phone; the other three hold an old machine each.
+// Tap one and it takes the whole screen and sings: its own noises, then the
+// data with the song's tune beneath it, while the sound is drawn leaving it in
+// rings. It sings the same song every couple of seconds until a phone claims
+// the coins, which it sees at the mint the moment it happens (NUT-17).
 
 const GAP_MS = 1800;
 const GIVE_UP_MS = 3 * 60_000;
@@ -57,9 +57,6 @@ function start() {
       <p class="lede reveal">Money you can hear.</p>
       <a class="pill phone-go reveal" href="/listen">Open the listener</a>
       <p class="phone-go-note reveal">On a laptop, open this page there to play the song.</p>
-      <div class="score reveal">
-        <canvas class="stave" aria-hidden="true"></canvas>
-      </div>
       <div class="received reveal">
         <div class="coin">
           <span class="disc"></span>
@@ -77,8 +74,10 @@ function start() {
           <p class="show-hint">No phone listening yet? Scan this to catch the bitcoin.</p>
           ${qr(listenUrl)}
         </div>
-        <p class="show-note" role="status"></p>
-        <button class="pill stop" type="button">Stop</button>
+        <div class="show-words">
+          <p class="show-note" role="status"></p>
+          <button class="pill stop" type="button">Stop</button>
+        </div>
       </div>
       <div class="steps reveal">
         <section class="step scan">
@@ -91,6 +90,10 @@ function start() {
             <canvas class="phone" aria-hidden="true"></canvas>
           </div>
           <a class="pill listen-link" href="/listen">On this phone? Tap to listen</a>
+          <div class="says">
+            <p class="note status" role="status"></p>
+            <button class="quiet volume" type="button">Test the sound</button>
+          </div>
         </section>
         <section class="step press">
           <div class="step-copy">
@@ -98,10 +101,6 @@ function start() {
             <p class="step-text">Tap a machine to hear the money.</p>
           </div>
           <div class="cast" role="group" aria-label="Machines"></div>
-          <div class="says">
-            <p class="note status" role="status"></p>
-            <button class="quiet volume" type="button">Test the sound</button>
-          </div>
         </section>
       </div>
     </div>
@@ -110,10 +109,14 @@ function start() {
   if (matchMedia('(pointer: coarse) and (hover: none) and (max-width: 820px)').matches) root.dataset.phone = '';
   if ('phone' in root.dataset) mirrorButton(root.querySelector<HTMLAnchorElement>('.phone-go')!);
   const foot = footer(root);
-  const clock = () => context?.currentTime ?? 0;
+  // The audio clock as the ear has it. Sound leaves the speakers later than the browser's clock
+  // says: a few milliseconds on a laptop's own speakers, two whole seconds on a speaker reached
+  // over AirPlay. Every picture runs on this clock, so it waits for the sound it belongs to.
+  // Safari doesn't say how late its output is; there the pictures keep the browser's time.
+  const late = () => (context ? context.baseLatency + (Number.isFinite(context.outputLatency) ? context.outputLatency : 0) : 0);
+  const clock = () => (context ? context.currentTime - late() : 0);
   const title = root.querySelector<HTMLElement>('.title')!;
   const bells = new TitleBells(splitTitle(title));
-  const stave = new Stave(root.querySelector<HTMLCanvasElement>('.stave')!, clock);
   const backdrop = new Backdrop(root.querySelector<HTMLCanvasElement>('.backdrop')!);
   const show = root.querySelector<HTMLElement>('.show')!;
   const singerCanvas = root.querySelector<HTMLCanvasElement>('.singer')!;
@@ -146,15 +149,23 @@ function start() {
     });
   }
 
-  // The machine as large as the window lets it be, at a whole number of screen pixels to one of
-  // its own, and the rings told where it stands.
+  // The machine as large as its side of the window lets it be (on a narrow window, the top of
+  // it), at a whole number of screen pixels to one of its own, and the rings told where it stands.
+  const narrow = matchMedia('(max-width: 820px)');
   function fit() {
-    const px = Math.max(2, Math.min(10, Math.floor(Math.min((innerWidth * 0.5) / WIDTH, (innerHeight - 330) / HEIGHT))));
+    const [wide, tall] = narrow.matches ? [innerWidth * 0.8, innerHeight - 380] : [innerWidth * 0.42, innerHeight - 120];
+    const px = Math.max(2, Math.min(10, Math.floor(Math.min(wide / WIDTH, tall / HEIGHT))));
     show.style.setProperty('--px', String(px));
     const box = singerCanvas.getBoundingClientRect();
     if (box.width) waves.place(box.left + singer.mouth[0] * px, box.top + singer.mouth[1] * px, px);
   }
   addEventListener('resize', fit);
+
+  // What the screen says in large type beside the machine, a line to each entry, written so the lines grow.
+  const SINGING = ['Money’s', 'talking.', 'Hold your', 'phone close.'];
+  const PRACTICE = ['Practice.', 'No coins', 'in this one.'];
+  const GETTING = ['Getting', 'you a song.'];
+  let words: string[] = [];
 
   type View = 'ready' | 'asking' | 'singing' | 'caught';
   const taken = (v: string | undefined) => v === 'asking' || v === 'singing'; // the machine has the screen
@@ -166,12 +177,14 @@ function start() {
     // Everything under the machine is out of reach while it has the screen.
     for (const el of [...root.querySelector('.stage')!.children, root.querySelector('.sitefoot')]) if (el && el !== show) el.toggleAttribute('inert', taken(next));
     stopButton.disabled = next !== 'singing';
-    showNote.textContent = next === 'asking' ? 'Getting a song.' : next === 'singing' ? text : '';
+    if (taken(next)) pyramid(showNote, next === 'asking' ? GETTING : words);
+    else showNote.replaceChildren();
     // Before a song: the one thing that makes it fail, said where the machines are.
-    status.textContent = text || (next === 'ready' ? 'Volume up, no headphones.' : '');
+    status.textContent = next === 'singing' ? words.join(' ') : text || (next === 'ready' ? 'Volume up, no headphones.' : '');
     status.classList.toggle('bad', bad);
     if (taken(next)) fit();
   }
+  addEventListener('resize', () => taken(root.dataset.view) && pyramid(showNote, root.dataset.view === 'asking' ? GETTING : words));
 
   // The tapped machine grows from its place in the row to the middle of the screen, and goes
   // back the same way: the browser moves one picture into the other. Where it can't, or with
@@ -264,7 +277,6 @@ function start() {
         return {
           play,
           seconds: play.samples.length / ctx.sampleRate,
-          notes: notesOf(scores[i]!, play.dataAt, pitches(play)),
           beats: scores[i]!.map((b) => ({ ...b, t: b.t + play.dataAt })),
         };
       }),
@@ -281,7 +293,6 @@ function start() {
       current = null;
       amount.querySelector('.n')!.textContent = String(c.sats);
       amount.setAttribute('aria-label', `${c.sats} sats`);
-      stave.caught();
       backdrop.caught();
       bells.settle();
       speakers(ctx, render(machine.caught.sounds, ctx.sampleRate, machine.caught.seconds)).start();
@@ -289,18 +300,18 @@ function start() {
     });
     const stopWatching = () => void watching.then((stop) => stop(), () => {});
 
-    view('singing', practice ? 'Practice song. Nothing to catch.' : 'Singing. Hold the phone close.');
+    words = practice ? PRACTICE : SINGING;
+    view('singing');
     let source: AudioBufferSourceNode | null = null;
     let gap = 0;
     let round = 0;
     const once = () => {
-      const { play, seconds, notes, beats } = plays[round % plays.length]![round ? 1 : 0]!;
+      const { play, seconds, beats } = plays[round % plays.length]![round ? 1 : 0]!;
       round++;
       source = speakers(ctx, play.samples);
       source.onended = () => (gap = window.setTimeout(once, GAP_MS));
       // A moment ahead, so the pictures and the sound start together.
       const at = ctx.currentTime + 0.05;
-      stave.loop(at, notes);
       waves.loop(at, play, beats, seconds);
       cast.play(at, seconds, play.sounds, beats);
       source.start(at);
@@ -316,7 +327,6 @@ function start() {
       source?.stop();
       clearTimeout(gap);
       clearTimeout(giveUp);
-      stave.rest();
       waves.rest();
       cast.rest();
       stopWatching();
@@ -337,7 +347,7 @@ function start() {
     context ??= new AudioContext();
     void context.resume();
     speakers(context, chime(context.sampleRate)).start();
-    bells.chime();
+    bells.chime(late());
   };
   title.addEventListener('click', soundCheck);
   root.querySelector('.volume')!.addEventListener('click', soundCheck);

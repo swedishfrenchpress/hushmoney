@@ -12,7 +12,6 @@ const SLOWED = 600; // a tone of 3,000 Hz ripples five times a second
 const SPEED = 260; // CSS pixels a second, outward
 const RATE = 120; // how often a second the sound is worked out; the fastest ripple is under 11 a second
 const FULL = 0.5; // the data at its loudest, of full scale
-const CALM = 170; // CSS pixels at the foot of the canvas where the rings fade out, for the stave that runs there
 const INK = [32, 32, 32];
 const CREAM = [245, 255, 240];
 // How solid a ring is drawn: still air, a faint crest, a strong one, a faint trough, a strong one.
@@ -100,19 +99,14 @@ export class Waves {
       rings[r] = Math.abs(v) < 0.16 ? 0 : (v > 0 ? 1 : 3) + (Math.abs(v) > 0.45 ? 1 : 0);
     }
     const image = g.createImageData(w, h);
-    for (let y = 0; y < h; y++) {
-      const fade = Math.max(0, Math.min(1, ((h - y) * this.cell - CALM * 0.6) / (CALM * 0.4)));
-      if (!fade) break; // nothing is drawn from here down
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        const ring = rings[this.far[i]!]!;
-        if (!ring) continue;
-        const [red, green, blue] = ring < 3 ? CREAM : INK;
-        image.data[i * 4] = red!;
-        image.data[i * 4 + 1] = green!;
-        image.data[i * 4 + 2] = blue!;
-        image.data[i * 4 + 3] = SOLID[ring]! * fade;
-      }
+    for (let i = 0; i < this.far.length; i++) {
+      const ring = rings[this.far[i]!]!;
+      if (!ring) continue;
+      const [red, green, blue] = ring < 3 ? CREAM : INK;
+      image.data[i * 4] = red!;
+      image.data[i * 4 + 1] = green!;
+      image.data[i * 4 + 2] = blue!;
+      image.data[i * 4 + 3] = SOLID[ring]!;
     }
     g.putImageData(image, 0, 0);
   };

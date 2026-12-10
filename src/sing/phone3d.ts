@@ -93,7 +93,7 @@ function makeScreen(images: HTMLImageElement[]) {
     g.globalAlpha = 1;
     // Status bar: the time, signal and battery.
     g.fillStyle = '#202020';
-    g.font = '600 25px Inter Display, sans-serif';
+    g.font = '25px Geist Pixel, monospace';
     g.textBaseline = 'middle';
     g.fillText('9:41', pad + 46, pad + 36);
     for (let i = 0; i < 4; i++) g.fillRect(w - pad - 130 + i * 9, pad + 42 - (i + 1) * 5, 6, (i + 1) * 5);

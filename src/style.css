@@ -1,15 +1,27 @@
 /* Subset to Latin plus · … ₿ and curly quotes; both pages preload all three. */
+/* Geist Pixel is drawn in one weight. Claiming every weight for it keeps the browser from
+   smearing a fake bold over its pixels where the page asks for 600. */
 @font-face {
-  font-family: 'Inter Display';
-  src: url('/fonts/InterDisplay-Medium.woff2') format('woff2');
-  font-weight: 500;
+  font-family: 'Geist Pixel';
+  src: url('/fonts/GeistPixel-Square.woff2') format('woff2');
+  font-weight: 400 700;
   font-display: swap;
 }
+/* Corepix (Drizy Studio): the big words, a heavy pixel face. It is licensed, so its file is not
+   in the repository; a build is given it (scripts/corepix.mjs). Without it the big words fall
+   back to Olline, the face they were first set in. */
 @font-face {
-  font-family: 'Inter Display';
-  src: url('/fonts/InterDisplay-SemiBold.woff2') format('woff2');
-  font-weight: 600;
-  font-display: swap;
+  font-family: 'Corepix';
+  src: url('/fonts/Corepix.woff2') format('woff2');
+  font-weight: 400 700;
+  /* Corepix declares a 1.2em ascent and 0.3em descent for 0.77em caps, so tight line-heights
+     would push its caps low and let its invisible box steal clicks from pills above and below.
+     These bring its box back to 1em, matching Olline. */
+  ascent-override: 82%;
+  descent-override: 18%;
+  line-gap-override: 0%;
+  /* preloaded and small: better a beat of nothing than the title swapping faces mid-fade */
+  font-display: block;
 }
 @font-face {
   font-family: 'Olline';
@@ -19,8 +31,9 @@
 }
 
 :root {
-  /* Type: Inter Display in two weights (500 reading, 600 speaking) and Olline for the
-     big words. Three small steps; everything bigger is a display size set where it lives. */
+  /* Type: Geist Pixel for everything read, in the pixels the machines are drawn in, and Corepix
+     for the big words (--display). Three small steps; everything bigger is a display size set where it lives. */
+  --display: 'Corepix', 'Olline', 'Geist Pixel', system-ui, sans-serif;
   --fs-small: 14px;
   --fs-body: 17px;
   --fs-lead: clamp(22px, 2.4vw, 40px);
@@ -46,7 +59,7 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Inter Display', system-ui, sans-serif;
+  font-family: 'Geist Pixel', ui-monospace, Menlo, monospace;
   font-weight: 500;
   -webkit-font-smoothing: antialiased;
 }
@@ -201,7 +214,7 @@ body:has(#sing) {
 #sing .stage {
   min-height: calc(100dvh - 36px);
   padding-top: 64px; /* clear of the trick navigation */
-  /* The title's size. Its ten letters are 5.47em wide, so it never runs past the page;
+  /* The title's size. Its ten letters are 5.43em wide, so it never runs past the page;
      the steps below take their columns from the same number. */
   --title: min(calc((100vw - 36px) / 5.5), 28vh);
   --ink: var(--black);
@@ -288,7 +301,7 @@ body:has(#sing) {
   margin: 0;
   width: 100%;
   text-align: left; /* one left edge for the whole page */
-  font-family: 'Olline', 'Inter Display', system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 700;
   font-size: var(--title);
   line-height: 0.82;
@@ -298,59 +311,50 @@ body:has(#sing) {
   color: var(--black);
 }
 
-#sing .score {
-  position: relative;
-  width: 100%;
-  height: clamp(80px, 11vh, 150px);
-  margin-top: 16px;
-}
-
-#sing .stave {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-/* Two columns hung from the title: step 1 under HUSH, step 2's words under the M of MONEY
-   (2.425em along the title). Each step is its words on top and its picture beneath, and the
-   pictures stand on one line. */
+/* A strip of four frames under the title, like four frames of one film: the phone's step,
+   then a frame to each machine. Nothing is drawn between them: space parts the frames, and
+   the strip runs to the foot of the screen. */
 #sing .steps {
   /* One voice for the steps: a single weight in two sizes, headline (--h) and small (--b). */
   --h: var(--fs-lead);
   --b: var(--fs-body);
   --g: calc(var(--h) * 1.25);
-  --art: clamp(140px, min(17vw, 30vh), 250px); /* the code's side, and the height of the phone */
+  --pad: clamp(14px, 1.6vw, 22px); /* a frame's margin */
+  --art: clamp(96px, min(11vw, 22vh), 190px); /* the code's side, and the height of the phone */
   --ph: calc(var(--art) / 0.71); /* the phone's canvas: the phone itself fills 71% of its height */
   display: grid;
-  grid-template-columns: calc(var(--title) * 2.425) 1fr;
-  align-items: start;
-  flex: 1; /* the steps take the screen below the score; nothing floats loose */
-  margin-top: 28px; /* the score above and the steps below are told apart by space alone */
-}
-
-/* Its numeral hangs to the left, so the words and the machines sit on the M's edge. */
-#sing .step.press {
-  margin-left: calc(var(--g) * -1);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  flex: 1; /* the strip takes the screen below the title; nothing floats loose */
+  margin-top: 18px;
 }
 
 #sing .step {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-start;
   gap: 26px; /* a picture sits close under the words it belongs to */
-  transition: opacity 300ms ease;
+  min-width: 0;
 }
 
-#sing .step.scan[hidden] {
-  display: flex !important;
-  opacity: 0.18;
+#sing .step.scan {
+  padding: var(--pad) var(--pad) var(--pad) 0;
+}
+
+/* Step 2's words lie over the top of the first machine's frame and let a tap through. */
+#sing .step.press {
+  position: relative;
+}
+
+#sing .step.press .step-copy {
+  position: absolute;
+  z-index: 1;
+  top: var(--pad);
+  left: var(--pad);
+  width: calc(100% / 3 - var(--pad) * 2);
   pointer-events: none;
+  transition: color 150ms ease;
 }
 
-/* The numeral sits in its own gutter, so every line of words and the picture below share
-   one left edge instead of wrapping under the number. */
 #sing .step-copy {
   display: grid;
   grid-template-columns: var(--g) 1fr;
@@ -387,39 +391,53 @@ body:has(#sing) {
   height: var(--art);
   margin-left: var(--g);
   display: flex;
-  align-items: flex-end; /* the code and the phone stand on the same line as the machines */
+  align-items: flex-end; /* the code and the phone stand on one line */
   gap: 4px;
 }
 
 #sing .step > .listen-link,
-#sing .cast,
 #sing .says {
   margin-left: var(--g);
 }
 
-/* The machines: three pixel pictures in a row, each a button that sings. They stand on the
-   line the code and the phone stand on; their step's words are a line shorter than step 1's,
-   so the row is a line taller. Each picture is 80 by 72 pixels, shown at a whole number of
-   screen pixels to one of its own (--px) so it stays sharp. */
+/* What the page has to say about singing sits at the foot of the first frame. */
+#sing .says {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: auto;
+}
+
+/* The machines: a frame each, and each frame a button that sings. A machine stands at the foot
+   of its frame with its name under it. Its picture is 80 by 72 pixels, shown at a whole number
+   of screen pixels to one of its own (--px) so it stays sharp. */
 #sing .cast {
   --px: 2;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  height: calc(var(--art) + var(--h) * 0.98);
-  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-self: stretch;
+  flex: 1;
 }
 
 #sing .machine {
   position: relative;
-  flex: 0 1 auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   min-width: 0;
-  padding: 0;
+  /* room for step 2's words above the machine and its name below */
+  min-height: calc(72px * var(--px) + var(--h) * 6 + var(--pad) * 3);
+  padding: 0 var(--pad) calc(var(--pad) * 2 + var(--h) * 1.4);
   border: 0;
+  border-radius: 0;
   background: none;
   color: inherit;
   font: inherit;
   cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
 }
 
 #sing .machine canvas {
@@ -435,64 +453,57 @@ body:has(#sing) {
   transform: scale(0.97);
 }
 
-/* Its name hangs under the line it stands on. */
 #sing .machine-name {
   position: absolute;
-  left: 50%;
-  top: calc(100% + 8px);
-  translate: -50% 0;
-  padding: 4px 11px;
-  border-radius: 999px;
-  font-size: 13px;
+  left: var(--pad);
+  bottom: var(--pad);
+  font-size: var(--h);
   font-weight: 600;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
   text-transform: uppercase;
-  white-space: nowrap;
-  transition:
-    background-color 150ms ease,
-    color 150ms ease;
 }
 
 #sing .machine:focus-visible {
   outline: 3px solid #202020;
-  outline-offset: 4px;
-  border-radius: 8px;
+  outline-offset: -5px;
 }
 
-/* Under the pointer a machine switches on (the picture does that itself) and its name fills in. */
+/* Under the pointer a machine switches on (the picture does that itself) and its frame turns
+   over: black, with its name in green. Step 2's words lie on the first frame, so they turn with it. */
 @media (hover: hover) and (pointer: fine) {
-  #sing .machine:hover .machine-name {
+  #sing .machine:hover {
     background: var(--black);
+    color: var(--green);
+  }
+
+  #sing .step.press:has(.machine:first-child:hover) .step-copy {
     color: var(--green);
   }
 }
 
-/* Bigger pixels where the row is tall and wide enough to hold them. */
-@media (min-width: 1240px) and (min-height: 770px) {
+/* Bigger pixels where a frame is wide and tall enough to hold them. */
+@media (min-width: 1040px) and (min-height: 620px) {
   #sing .cast {
     --px: 3;
-    gap: 16px;
   }
 }
 
-@media (min-width: 1900px) and (min-height: 1000px) {
+@media (min-width: 1370px) and (min-height: 760px) {
   #sing .cast {
     --px: 4;
   }
 }
 
-/* What the page has to say about singing, under the machines' names. */
-#sing .says {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 14px;
-  margin-top: 22px;
+@media (min-width: 1900px) and (min-height: 960px) {
+  #sing .cast {
+    --px: 5;
+  }
 }
 
-/* ---- A machine has the screen. It stands alone in the middle, as large as the window
-   allows, the sound leaving it in rings; the stave runs along the bottom. ---- */
+/* ---- A machine has the screen. It stands to the left, as large as the window allows, the
+   sound leaving it in rings; what it is doing is set large to the right, in the title's
+   own face, with the way to stop it underneath. ---- */
 #sing .show {
   display: none;
 }
@@ -502,12 +513,12 @@ body:has(#sing) {
   position: fixed;
   inset: 0;
   z-index: 5;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: clamp(24px, 3vw, 48px);
   align-items: center;
-  justify-content: center;
-  gap: 18px;
-  padding: 24px 18px 150px; /* the stave has the bottom */
+  justify-items: start;
+  padding: 24px clamp(18px, 4vw, 60px);
   background: var(--green);
 }
 
@@ -523,29 +534,44 @@ body:has(#sing) {
 /* --px is set by the page: the most whole pixels that fit. */
 #sing .singer {
   position: relative;
+  justify-self: center;
   width: calc(80px * var(--px));
   height: calc(72px * var(--px));
   image-rendering: pixelated;
   view-transition-name: machine;
 }
 
-#sing .show-note {
+/* The words and the button under them, one group on one left edge. The words are a pyramid
+   set against that edge: pyramid.ts sizes each line so the right side steps out evenly. */
+#sing .show-words {
   position: relative;
-  min-height: 1em;
+  display: grid;
+  justify-items: start;
+  gap: clamp(20px, 3vh, 32px);
+  width: 100%;
+}
+
+#sing .show-note span {
+  display: block;
+  white-space: nowrap;
+}
+
+#sing .show-note {
+  min-height: 0.84em;
   margin: 0;
-  font-size: var(--fs-lead);
-  font-weight: 600;
-  line-height: 0.98;
-  letter-spacing: -0.04em;
-  text-align: center;
+  font-family: var(--display);
+  font-size: clamp(48px, 7.2vw, 120px);
+  font-weight: 700;
+  line-height: 0.84;
+  letter-spacing: -0.012em;
   text-transform: uppercase;
 }
 
+/* The same size as the caught screen's button. */
 #sing .show .stop {
-  position: relative;
-  min-height: 48px;
-  padding: 0 26px;
-  font-size: var(--fs-body);
+  min-height: 2.8em;
+  padding: 0 1.3em;
+  font-size: clamp(17px, 1.25vw, 24px);
   font-weight: 600;
   cursor: pointer;
 }
@@ -579,7 +605,7 @@ body:has(#sing) {
   margin: -8px;
 }
 
-/* One code, in the step or in the corner: the browser moves it between the two. */
+/* One code, in its frame or in the corner: the browser moves it between the two. */
 #sing[data-view='ready'] .step-art .qr,
 #sing .show-scan .qr {
   view-transition-name: qr;
@@ -590,19 +616,7 @@ body:has(#sing) {
   visibility: hidden;
 }
 
-#sing[data-view='asking'] .score,
-#sing[data-view='singing'] .score {
-  position: fixed;
-  z-index: 6;
-  left: 18px;
-  right: 18px;
-  bottom: 24px;
-  width: auto;
-  height: clamp(72px, 12vh, 120px);
-  margin: 0;
-}
-
-/* The tapped machine grows from the row to the middle of the screen, and back: one picture
+/* The tapped machine grows from its frame to its place on the screen, and back: one picture
    moved into the other by the browser, its pixels kept sharp on the way. */
 ::view-transition-group(machine),
 ::view-transition-group(qr) {
@@ -622,8 +636,9 @@ body:has(#sing) {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  #sing .machine,
   #sing .machine canvas,
-  #sing .machine-name {
+  #sing .step.press .step-copy {
     transition: none;
   }
 }
@@ -666,7 +681,6 @@ body:has(#sing) {
   display: none;
 }
 
-#sing[data-phone] .score,
 #sing[data-phone] .steps {
   display: none;
 }
@@ -728,6 +742,8 @@ body:has(#how) {
 }
 
 #how .back {
+  position: relative;
+  z-index: 1;
   background: #202020;
   color: #7bfb70;
   border-color: transparent;
@@ -737,9 +753,9 @@ body:has(#how) {
 
 #how h1 {
   margin: 28px 0 var(--apart);
-  font-family: 'Olline', 'Inter Display', system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 700;
-  font-size: calc((100vw - 36px) / 6.6);
+  font-size: calc((100vw - 36px) / 7); /* HOW IT WORKS is 6.49em wide */
   line-height: 0.82;
   letter-spacing: -0.012em;
   text-transform: uppercase;
@@ -757,7 +773,7 @@ body:has(#how) {
 
 #how .num {
   margin: 0;
-  font-family: 'Olline', 'Inter Display', system-ui, sans-serif;
+  font-family: var(--display);
   font-size: clamp(64px, 9vw, 150px);
   line-height: 0.8;
 }
@@ -964,7 +980,6 @@ body:has(#how) {
   border-radius: 50%;
   background: #202020;
   color: #7bfb70;
-  font-family: 'Olline', 'Inter Display', system-ui, sans-serif;
   font-size: clamp(20px, 2vw, 30px);
   cursor: pointer;
 }
@@ -1061,15 +1076,32 @@ body:has(#how) {
   }
 }
 
-/* Narrow windows: one column. */
+/* Narrow windows: the phone's frame on top, the three machines in a row under it, and while
+   one sings its words go under it. */
 @media (max-width: 820px) {
   #sing .steps {
-    grid-template-columns: 1fr;
-    row-gap: 48px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  #sing .step.press {
-    margin-left: 0;
+  #sing .step.scan {
+    padding-right: 0;
+  }
+
+  #sing[data-view='asking'] .show,
+  #sing[data-view='singing'] .show {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    justify-items: center;
+    row-gap: 22px;
+  }
+
+  /* Under the machine the group sits in the middle, still on its own left edge. */
+  #sing .show-words {
+    justify-content: center;
+  }
+
+  #sing .show-note {
+    font-size: clamp(34px, 9vw, 60px);
   }
 }
 
@@ -1816,7 +1848,7 @@ body:has(#listen) {
   width: 100%;
   margin: 64px 0 0;
   text-align: center;
-  font-family: 'Olline', 'Inter Display', system-ui, sans-serif;
+  font-family: var(--display);
   /* As wide as a phone allows; on a wide screen the height holds it back, so the orb stays in view. */
   font-size: min(calc((100vw - 32px) / 3.05), 20vh);
   font-weight: 700;
@@ -2003,16 +2035,8 @@ body:has(#listen) {
     font-size: 26px;
   }
 
-  #sing .score {
-    height: clamp(56px, 8vh, 70px);
-    margin-top: 8px;
-  }
-
   #sing .steps {
-    margin-top: 20px;
-  }
-
-  #sing .steps {
+    margin-top: 14px;
     --h: 22px;
   }
 
@@ -2198,16 +2222,15 @@ body:has(#listen) {
 }
 
 #sing[data-view='caught'] .lede,
-#sing[data-view='caught'] .score,
 #sing[data-view='caught'] .steps {
   display: none;
 }
 
 #sing[data-view='caught'] .received {
   /* The coin is as big as the screen's height allows, and never wider than its column. */
-  --coin: clamp(180px, min(46vh, calc(var(--title) * 2.425 - 64px)), 640px);
+  --coin: clamp(180px, min(46vh, calc(var(--title) * 2.544 - 64px)), 640px);
   display: grid;
-  grid-template-columns: calc(var(--title) * 2.425) 1fr;
+  grid-template-columns: calc(var(--title) * 2.544) 1fr;
   align-items: center;
   margin-top: clamp(32px, 6vh, 72px);
 }
@@ -2343,9 +2366,9 @@ body:has(#listen) {
 
 .sitefoot .foot-giant {
   margin: clamp(90px, 11vw, 170px) 0 0;
-  font-family: 'Olline', 'Inter Display', system-ui, sans-serif;
-  /* SHHHHHHH and its blob are 4.49em wide in Olline: this fills the page, edge to edge, on any screen. */
-  font-size: calc((100vw - 36px) / 4.51);
+  font-family: var(--display);
+  /* SHHHHHHH and its blob are 5.12em wide in Corepix: this fills the page, edge to edge, on any screen. */
+  font-size: calc((100vw - 36px) / 5.14);
   font-weight: 700;
   line-height: 0.8;
   letter-spacing: -0.012em;
@@ -2387,6 +2410,8 @@ body:has(#listen) {
 }
 
 .sitefoot .foot-row {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -2460,22 +2485,13 @@ body:has(#listen) {
     font-size: 22px;
   }
 
-  #sing .score {
-    height: 44px;
-    margin-top: 6px;
-  }
-
   #sing .steps {
-    margin-top: 14px;
+    margin-top: 10px;
+    --h: 20px;
   }
 
   #sing .step {
     gap: 14px;
-  }
-
-  #sing .steps {
-    --h: 20px;
-    --art: clamp(140px, min(17vw, 26vh), 250px);
   }
 
 }
@@ -2524,7 +2540,7 @@ body:has(#music) {
   margin: 0;
   z-index: 0; /* behind the albums: they drift across it */
   pointer-events: none;
-  font-family: 'Olline', 'Inter Display', system-ui, sans-serif;
+  font-family: var(--display);
   font-weight: 700;
   font-size: 15.5vw;
   white-space: nowrap;

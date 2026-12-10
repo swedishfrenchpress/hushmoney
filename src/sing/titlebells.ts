@@ -18,14 +18,15 @@ export class TitleBells {
     );
   }
 
-  // The title's own bells, rung by a click on it or by the sound check: E, G♯, B, three letters in turn.
-  chime() {
+  // The title's own bells, rung by a click on it or by the sound check: E, G♯, B, three letters
+  // in turn, starting `late` seconds from now, when the first bell reaches the speakers.
+  chime(late: number) {
     if (still()) return;
     [
       [1, 0],
       [4, 2],
       [7, 3],
-    ].forEach(([letter, degree], i) => this.timers.push(window.setTimeout(() => this.lift(letter!, degree!), i * 160)));
+    ].forEach(([letter, degree], i) => this.timers.push(window.setTimeout(() => this.lift(letter!, degree!), late * 1000 + i * 160)));
   }
 
   // The coins are caught: the whole word dips once and is still.

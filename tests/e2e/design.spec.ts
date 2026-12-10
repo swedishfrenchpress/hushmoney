@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { CAPTURE_AUDIO, phoneBrowser, phonePage, writeWav } from './support';
 
 // The design branch's own promises: a real 3D orb that moves through every
-// state of a catch, a flat disc when motion is reduced, and a stave that draws.
+// state of a catch, a flat disc when motion is reduced, and machines that sing.
 
 test('the orb loads, and a sung song takes it through heard, catching and caught', async ({ page: laptop }) => {
   await laptop.addInitScript(CAPTURE_AUDIO);
@@ -47,21 +47,6 @@ test('with reduced motion the flat disc stands in for the 3D orb', async () => {
   } finally {
     await browser.close();
   }
-});
-
-test('the stave draws dark notes while the laptop sings', async ({ page: laptop }) => {
-  await laptop.goto('/?air');
-  await laptop.getByRole('button', { name: 'Computer' }).click();
-  await expect(laptop.locator('.stop')).toBeVisible({ timeout: 30_000 });
-  await laptop.waitForTimeout(1800);
-  const dark = await laptop.evaluate(() => {
-    const c = document.querySelector<HTMLCanvasElement>('.stave')!;
-    const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-    let n = 0;
-    for (let i = 0; i < d.length; i += 4) if (d[i]! < 60 && d[i + 1]! < 60 && d[i + 2]! < 60 && d[i + 3]! > 100) n++;
-    return n;
-  });
-  expect(dark).toBeGreaterThan(50);
 });
 
 test('listening sends rings out to the edges and the glow follows the room; reduced motion sends none', async () => {
@@ -163,13 +148,15 @@ test('tap a machine: it takes the screen and sings with rings round it, and Stop
 
   await page.getByRole('button', { name: 'Modem' }).click();
   await expect(page.locator('.stop')).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator('.show-note')).toHaveText('Singing. Hold the phone close.');
-  // It has the screen: its picture is large and in the middle, and the row can't be reached.
+  await expect(page.locator('.show-note')).toHaveText('Money’s talking. Hold your phone close.');
+  // It has the screen: its picture is large, on the left, with the words to its right, and the strip can't be reached.
   const box = (await page.locator('.singer').boundingBox())!;
+  const words = (await page.locator('.show-note').boundingBox())!;
   const size = page.viewportSize()!;
   expect(box.width).toBeGreaterThanOrEqual(320);
   expect(box.width % 80).toBe(0); // a whole number of screen pixels to each of its own
-  expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2);
+  expect(box.x + box.width).toBeLessThanOrEqual(size.width / 2);
+  expect(words.x).toBeGreaterThanOrEqual(size.width / 2);
   await expect(page.locator('.steps')).toHaveAttribute('inert', '');
   // The code is still there for a phone that isn't listening yet, up in the corner.
   await expect(page.locator('.show-scan .qr svg')).toBeVisible();
@@ -195,8 +182,30 @@ test('on a developer machine a refused song is still sung, as practice with noth
   await page.addInitScript(CAPTURE_AUDIO);
   await page.goto('/?air');
   await page.getByRole('button', { name: 'Computer' }).click();
-  await expect(page.locator('.show-note')).toHaveText('Practice song. Nothing to catch.', { timeout: 30_000 });
+  await expect(page.locator('.show-note')).toHaveText('Practice. No coins in this one.', { timeout: 30_000 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __sung: unknown[] }).__sung.length)).toBe(1);
   await page.locator('.stop').click();
   await expect(page.locator('.status')).toHaveText('Volume up, no headphones.');
+});
+
+test('the pictures wait for the sound: with a speaker two seconds late, the rings start two seconds late', async ({ page }) => {
+  // An AirPlay speaker plays about two seconds after the browser's audio clock says it does.
+  await page.addInitScript(() => Object.defineProperty(AudioContext.prototype, 'outputLatency', { get: () => 2 }));
+  await page.route('**/api/song', (route) => route.fulfill({ status: 429, json: { error: 'no' } }));
+  await page.goto('/?air');
+  const rings = () =>
+    page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('.waves')!;
+      const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+      return n;
+    });
+  await page.getByRole('button', { name: 'Payphone' }).click();
+  await expect(page.locator('.stop')).toBeVisible({ timeout: 30_000 });
+  // The song has been playing for a second and none of it has reached the speaker yet.
+  await page.waitForTimeout(1000);
+  expect(await rings()).toBe(0);
+  // Then it has, and the rings go out.
+  await expect.poll(rings, { timeout: 6_000 }).toBeGreaterThan(200);
 });

@@ -81,9 +81,6 @@ export function compose(machine: Machine, bytes: Uint8Array, data: Float32Array,
   return { samples, sounds, dataAt };
 }
 
-// The pitched noises before the data, for the stave to draw ahead of the data's own tones.
-export const pitches = (play: Play) => play.sounds.filter((s) => s.t < play.dataAt).flatMap((s) => (s.hz ?? []).map((hz) => ({ t: s.t, hz })));
-
 // Colours the pictures share: the floor's shadow on the green page, and the putty plastic of the time.
 export const SHADOW = 'rgb(32 32 32 / 0.2)';
 export const BEIGE = { line: '#2a2520', hi: '#f6efd9', top: '#e9dfc6', face: '#d5c8a8', low: '#b9a983', deep: '#8a7b5c' };

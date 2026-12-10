@@ -14,7 +14,7 @@ npm run test:e2e     # browser tests in the preinstalled Chromium
 npm run lint         # strict tsc, then scripts/lint.mjs
 ```
 
-The laptop page is `/`. It shows a QR code for the phone page, `/listen`, and three old machines: a payphone, a modem, a home computer. Tap one and it takes the whole screen and sings the song: its own noises first, then the data with the song's tune beneath it in its own voice. Its picture moves with what it plays, the sound is drawn leaving it in rings, the real tones scroll across a stave along the bottom, and the QR code moves up into a corner for a phone that isn't listening yet. A phone that opens `/` is sent to `/listen`, where a chrome orb listens, locks on, and turns into a gold coin when the song lands.
+The laptop page is `/`. It shows a QR code for the phone page, `/listen`, and three old machines: a payphone, a modem, a home computer. They stand in a strip of four frames under the title: the phone's step, then a frame to each machine. Tap one and it takes the whole screen and sings the song: its own noises first, then the data with the song's tune beneath it in its own voice. Its picture moves with what it plays, the sound is drawn leaving it in rings, what it is doing is set large beside it, and the QR code moves up into a corner for a phone that isn't listening yet. A phone that opens `/` is sent to `/listen`, where a chrome orb listens, locks on, and turns into a gold coin when the song lands.
 
 ## Trying it without a phone
 
@@ -37,6 +37,10 @@ Each song is written to `.data/songs-backup.json`, then sent. `push` resends any
 `.data/` holds the journal and backup. It is money, and it is gitignored: keep it. `MINT_URL=https://testnut.cashu.space` does all of this for free, for tests; the product never makes testnut songs on its own.
 
 On the server: `ADMIN_SECRET` (32 characters or more; without it the admin routes refuse everyone), plus Redis and the Turnstile keys on Vercel. The pool is `hushmoney:songs`. When it is empty, Sing says "The songs have run out for now. Check back soon." The day's limits (`server/guard.ts`) are 2,100 sats in all (100 songs), and 105 (5 songs) to one phone and to one connection. A song that's handed out and never caught is not lost: its coins stay unspent at the mint, and `npm run songs -- reclaim` puts those songs back in the pool (`--sweep` swaps them into the stash instead). A refused Sing costs nothing.
+
+## The fonts
+
+Text is set in Geist Pixel (OFL, in `public/fonts`). The big words are set in Corepix by Drizy Studio, which is licensed and so is not in this repository: `public/fonts/Corepix.woff2` is gitignored. With your own licensed copy, put the file there. The host that builds the site gets it from the `COREPIX_WOFF2` environment variable, the file in base64 (`base64 -i public/fonts/Corepix.woff2`), which `scripts/corepix.mjs` writes out before the build. Without either, the site still builds and the big words fall back to Olline.
 
 ## Flags
 
@@ -65,7 +69,7 @@ Open the `https://…ngrok-free.app` address on the laptop too, so its QR code p
 - `src/chime.ts`: the title's three bells, under ggwave's band.
 - `src/melody.ts`: the tune every song has, made from its bytes.
 - `src/footer.ts`: the footer, SHHHHHHH with a chrome orb for its full stop.
-- `src/sing/`: the laptop. `main.ts` sings on repeat and watches the coins at the mint (NUT-17); `score.ts` reads the song's tones; `stave.ts` draws them.
+- `src/sing/`: the laptop. `main.ts` sings on repeat and watches the coins at the mint (NUT-17); `score.ts` reads the song's tones, for the machines' pictures and the rings.
 - `src/sing/waves.ts`: the rings round the machine. What stands at a distance is what the speaker played that long ago, its real tones slowed 600 times so they can be seen.
 - `src/sing/machines/`: what sings. Each machine (`payphone.ts`, `modem.ts`, `computer.ts`) is a list of sounds and a pixel picture drawn from that same list, so a light or a key changes on the sound it belongs to. `synth.ts` makes the sounds (nothing is recorded), `machine.ts` puts a machine's noises round the data, `cast.ts` is the row of three and the large one that sings. Anything a machine plays while the data sounds must stay under 1.8 kHz; `tests/unit/machines.test.ts` holds each one to that.
 - `src/listen/`: the phone.

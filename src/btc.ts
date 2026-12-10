@@ -1,4 +1,4 @@
-// The bitcoin sign for the big numbers. It is Inter Display's own ₿, so the sign and the
+// The bitcoin sign for the big numbers. It is Geist Pixel's own ₿, so the sign and the
 // digits are one hand, one weight and one width; the Olline B the project tried first was
 // far heavier than any digit it stood next to. Screen readers hear "21 sats".
 

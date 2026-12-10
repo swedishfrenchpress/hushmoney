@@ -11,3 +11,6 @@ dist
 .DS_Store
 .vite/
 .impeccable/
+
+# Corepix is a licensed face: a build gets its file from COREPIX_WOFF2 (scripts/corepix.mjs)
+public/fonts/Corepix.woff2
