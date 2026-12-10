@@ -8,7 +8,7 @@ import { chime } from '../chime';
 import { encode, warmGgwave, type Mode } from '../ggwave';
 import { humanToken, prepare } from '../human';
 import { Backdrop } from './backdrop';
-import { BTC_MARK } from '../btc';
+import { BTC_MARK, satLabel } from '../btc';
 import { footer } from '../footer';
 import { intro } from './intro';
 import { makeOrb, type Orb } from '../listen/orb';
@@ -170,6 +170,7 @@ function start() {
   type View = 'ready' | 'asking' | 'singing' | 'caught';
   const taken = (v: string | undefined) => v === 'asking' || v === 'singing'; // the machine has the screen
   function paint(next: View, text: string, bad: boolean) {
+    const swapWords = taken(root.dataset.view) && taken(next) && showNote.childElementCount > 0;
     root.dataset.view = next;
     foot.look(next === 'singing' ? 'heard' : next === 'caught' ? 'caught' : 'listening');
     showCoin(next === 'caught');
@@ -177,8 +178,10 @@ function start() {
     // Everything under the machine is out of reach while it has the screen.
     for (const el of [...root.querySelector('.stage')!.children, root.querySelector('.sitefoot')]) if (el && el !== show) el.toggleAttribute('inert', taken(next));
     stopButton.disabled = next !== 'singing';
-    if (taken(next)) pyramid(showNote, next === 'asking' ? GETTING : words);
-    else showNote.replaceChildren();
+    if (taken(next)) {
+      pyramid(showNote, next === 'asking' ? GETTING : words);
+      if (swapWords && !still) showNote.animate([{ opacity: 0.35, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    } else showNote.replaceChildren();
     // Before a song: the one thing that makes it fail, said where the machines are.
     status.textContent = next === 'singing' ? words.join(' ') : text || (next === 'ready' ? 'Volume up, no headphones.' : '');
     status.classList.toggle('bad', bad);
@@ -190,10 +193,10 @@ function start() {
   // back the same way: the browser moves one picture into the other. Where it can't, or with
   // reduced motion, the screen just changes.
   let moves = 0;
-  function view(next: View, text = '', bad = false) {
+  function view(next: View, text = '', bad = false, instant = false) {
     const opening = taken(next);
     const row = cast.pictureOf(singer);
-    if (opening === taken(root.dataset.view) || next === 'caught' || still || !document.startViewTransition) return paint(next, text, bad);
+    if (instant || opening === taken(root.dataset.view) || next === 'caught' || still || !document.startViewTransition) return paint(next, text, bad);
     // Only one thing on the page may be called the machine at a time, and a tap can cut the last move short.
     const mine = ++moves;
     for (const machine of MACHINES) cast.pictureOf(machine).style.removeProperty('view-transition-name');
@@ -292,7 +295,8 @@ function start() {
       quit?.();
       current = null;
       amount.querySelector('.n')!.textContent = String(c.sats);
-      amount.setAttribute('aria-label', `${c.sats} sats`);
+      amount.style.setProperty('--chars', String(`₿${c.sats}`.length));
+      amount.setAttribute('aria-label', satLabel(c.sats));
       backdrop.caught();
       bells.settle();
       speakers(ctx, render(machine.caught.sounds, ctx.sampleRate, machine.caught.seconds)).start();
@@ -392,13 +396,13 @@ function start() {
   }
   root.querySelector('.again')!.addEventListener('click', () => void begin(singer));
 
-  const stop = () => {
+  const stop = (instant = false) => {
     if (!quit) return; // nothing is singing: still fetching, or already stopped
     quit();
-    view('ready');
+    view('ready', '', false, instant);
   };
-  stopButton.addEventListener('click', stop);
-  addEventListener('keydown', (e) => e.key === 'Escape' && stop());
+  stopButton.addEventListener('click', () => stop());
+  addEventListener('keydown', (e) => e.key === 'Escape' && stop(true));
 
   view('ready');
   warmGgwave();

@@ -4,5 +4,7 @@
 
 export const BTC_MARK = '<span class="btc" aria-hidden="true">₿</span>';
 
+export const satLabel = (amount: number | string) => `${amount} ${Number(amount) === 1 ? 'sat' : 'sats'}`;
+
 export const btc = (amount: number | string) =>
-  `<span class="amt" aria-hidden="true">${BTC_MARK}<span class="val">${amount}</span></span><span class="sr">${amount} sats</span>`;
+  `<span class="amt" aria-hidden="true">${BTC_MARK}<span class="val">${amount}</span></span><span class="sr">${satLabel(amount)}</span>`;

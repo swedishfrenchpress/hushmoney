@@ -41,10 +41,15 @@ export async function intro(root: HTMLElement) {
 
   // Park the title in the middle of the screen: where it sits now, less the distance to the centre.
   const box = title.getBoundingClientRect();
+  // Lift the footer into the bottom of the screen with transform (never position: fixed, which
+  // would register a layout shift when the intro ends and it returns to normal flow).
+  const footBox = foot?.getBoundingClientRect();
+  const footLift = footBox ? innerHeight - footBox.bottom : 0;
   // Centred, unless that would touch the footer waiting behind it: then it sits a little above the checkerboard.
-  const footTop = foot ? foot.getBoundingClientRect().top : innerHeight;
+  const footTop = footBox ? innerHeight - footBox.height : innerHeight;
   const drop = Math.min(innerHeight / 2 - (box.top + box.height / 2), footTop - 28 - box.bottom);
   title.style.transform = `translateY(${drop}px)`;
+  if (foot) foot.style.transform = `translateY(${footLift}px)`;
 
   const running: Animation[] = [];
   const play = (el: Element, frames: Keyframe[], options: KeyframeAnimationOptions) => {
@@ -61,7 +66,10 @@ export async function intro(root: HTMLElement) {
   const start = landed + HOLD_MS;
   play(title, [{ transform: `translateY(${drop}px)` }, { transform: 'translateY(0)' }], { duration: GLIDE_MS, delay: start, easing: GLIDE });
   // The footer waits at the bottom of the screen behind the title, then is pushed down and out as the title rises.
-  if (foot) play(foot, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: GLIDE_MS, delay: start, easing: GLIDE });
+  if (foot && footBox) {
+    const out = Math.min(0, footLift + footBox.height);
+    play(foot, [{ transform: `translateY(${footLift}px)` }, { transform: `translateY(${out}px)` }], { duration: GLIDE_MS, delay: start, easing: GLIDE });
+  }
   reveal.forEach((el, i) =>
     play(el, [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], {
       duration: 800,
@@ -74,6 +82,7 @@ export async function intro(root: HTMLElement) {
   for (const a of running) a.cancel();
   title.style.transform = '';
   title.style.visibility = '';
+  if (foot) foot.style.transform = '';
   delete root.dataset.intro;
   document.documentElement.style.overflow = '';
 }

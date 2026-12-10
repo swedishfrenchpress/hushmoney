@@ -67,7 +67,7 @@ root.innerHTML = `
     <form class="ln" hidden>
       <label class="note" for="ln-address">or send it to your Lightning address</label>
       <div class="ln-row">
-        <input id="ln-address" name="address" type="email" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="you@wallet.com" />
+        <input id="ln-address" name="address" type="email" inputmode="email" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send" placeholder="you@wallet.com" />
         <button class="pill" type="submit">Send</button>
       </div>
       <p class="note ln-status" role="status"></p>
@@ -79,7 +79,7 @@ root.innerHTML = `
     <h2 class="settings-title">Send my sats to</h2>
     <form class="dest">
       <label class="note dest-label" for="dest"></label>
-      <input id="dest" name="dest" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+      <input id="dest" name="dest" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
       <p class="note dest-status" role="status"></p>
       <div class="dest-row">
         <button class="pill close-settings" type="button">Close</button>
@@ -221,8 +221,9 @@ function showGear() {
   if (label.textContent === text) return;
   const first = label.textContent === '';
   label.textContent = text;
+  $('.gear').title = to ? text : '';
   // The label changes under the sheet as it closes; a short fade keeps it from jumping.
-  if (!first) label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' });
+  if (!first) label.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
 }
 
 // Sends what this browser holds to the saved destination, by itself, right after a catch.
@@ -486,6 +487,7 @@ for (const copy of root.querySelectorAll<HTMLButtonElement>('.copy')) {
       copied = false;
     }
     copy.textContent = copied ? 'Copied' : "Couldn't copy";
+    if (!STILL.matches) copy.animate([{ opacity: 0.45, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
     handedOut();
     if (copied) return;
     // The button keeps to two words; what to do instead is said in the line beside it.

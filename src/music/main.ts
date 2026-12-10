@@ -323,8 +323,16 @@ function frame(now: number) {
     current = nearest;
     caption(current);
   }
-  requestAnimationFrame(frame);
+  if (!document.hidden) raf = requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+let raf = requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    cancelAnimationFrame(raf);
+  } else {
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+});
 
 footer(root);

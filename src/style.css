@@ -7,6 +7,15 @@
   font-weight: 400 700;
   font-display: swap;
 }
+/* Metric-matched monospace fallback so swapping in Geist Pixel doesn't reflow lines or buttons. */
+@font-face {
+  font-family: 'Geist Pixel Fallback';
+  src: local('Menlo'), local('Consolas'), local('DejaVu Sans Mono'), local('Liberation Mono'), local('Courier New');
+  size-adjust: 90%;
+  ascent-override: 111.7%;
+  descent-override: 32.8%;
+  line-gap-override: 0%;
+}
 /* Corepix (Drizy Studio): the big words, a heavy pixel face. It is licensed, so its file is not
    in the repository; a build is given it (scripts/corepix.mjs). Without it the big words fall
    back to Olline, the face they were first set in. */
@@ -59,7 +68,7 @@ body {
   min-height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: 'Geist Pixel', ui-monospace, Menlo, monospace;
+  font-family: 'Geist Pixel', 'Geist Pixel Fallback', ui-monospace, Menlo, monospace;
   font-weight: 500;
   -webkit-font-smoothing: antialiased;
 }
@@ -82,6 +91,15 @@ body {
 /* A tap never flashes the browser's grey box: every control answers a press itself. */
 html {
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  scrollbar-gutter: stable;
+}
+
+/* The phone listener is a single-screen instrument, not a scrolling document: stop pull-to-refresh
+   and whole-page rubber-banding from fighting taps on the orb. */
+html:has(#listen),
+body:has(#listen) {
+  overscroll-behavior: none;
 }
 
 button,
@@ -93,15 +111,18 @@ a.button {
 
 /* No wait to see whether a tap is half of a double tap. */
 a,
-button {
+button,
+[role='button'] {
   touch-action: manipulation;
 }
 
-/* A held finger doesn't select a control's label. */
+/* A held finger doesn't select a control's label or pop the iOS link callout. */
 button,
+[role='button'],
 .pill {
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 @keyframes fade {
@@ -212,7 +233,7 @@ body:has(#sing) {
 }
 
 #sing .stage {
-  min-height: calc(100dvh - 36px);
+  min-height: calc(100svh - 36px);
   padding-top: 64px; /* clear of the trick navigation */
   /* The title's size. Its ten letters are 5.43em wide, so it never runs past the page;
      the steps below take their columns from the same number. */
@@ -262,13 +283,9 @@ body:has(#sing) {
   opacity: 0;
 }
 
-/* The landing shows the footer at the foot of the screen, under the title, until the title rises. */
+/* The landing shows the footer at the foot of the screen, under the title, until the title rises.
+   intro.ts lifts it there with transform instead of position: fixed so leaving the intro causes zero layout shift. */
 #sing[data-intro] .sitefoot {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  margin: 0;
   z-index: 1;
 }
 
@@ -309,6 +326,9 @@ body:has(#sing) {
   white-space: nowrap;
   text-transform: uppercase;
   color: var(--black);
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* A strip of four frames under the title, like four frames of one film: the phone's step,
@@ -406,6 +426,8 @@ body:has(#sing) {
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
+  min-width: 0;
+  max-width: calc(100% - var(--g));
   margin-top: auto;
 }
 
@@ -456,11 +478,13 @@ body:has(#sing) {
 #sing .machine-name {
   position: absolute;
   left: var(--pad);
+  right: var(--pad);
   bottom: var(--pad);
   font-size: var(--h);
   font-weight: 600;
   line-height: 0.98;
   letter-spacing: -0.04em;
+  text-align: left;
   text-transform: uppercase;
 }
 
@@ -518,8 +542,9 @@ body:has(#sing) {
   column-gap: clamp(24px, 3vw, 48px);
   align-items: center;
   justify-items: start;
-  padding: 24px clamp(18px, 4vw, 60px);
+  padding: max(24px, env(safe-area-inset-top)) max(clamp(18px, 4vw, 60px), env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(clamp(18px, 4vw, 60px), env(safe-area-inset-left));
   background: var(--green);
+  overscroll-behavior: contain;
 }
 
 #sing .waves {
@@ -580,8 +605,8 @@ body:has(#sing) {
    beside it. The code keeps its own green ground, so the rings never run through it. */
 #sing .show-scan {
   position: absolute;
-  top: 24px;
-  right: 24px;
+  top: max(24px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
   display: flex;
   align-items: flex-start;
   gap: 14px;
@@ -633,6 +658,7 @@ body:has(#sing) {
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 240ms;
+  animation-timing-function: var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -640,6 +666,14 @@ body:has(#sing) {
   #sing .machine canvas,
   #sing .step.press .step-copy {
     transition: none;
+  }
+
+  #sing .machine:active canvas {
+    transform: none;
+  }
+
+  #sing .machine:active {
+    opacity: 0.7;
   }
 }
 
@@ -666,6 +700,8 @@ body:has(#sing) {
 }
 
 #sing .status {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--black);
   font-size: var(--b);
   font-weight: 600;
@@ -758,6 +794,7 @@ body:has(#how) {
   font-size: calc((100vw - 36px) / 7); /* HOW IT WORKS is 6.49em wide */
   line-height: 0.82;
   letter-spacing: -0.012em;
+  white-space: nowrap;
   text-transform: uppercase;
 }
 
@@ -901,8 +938,8 @@ body:has(#how) {
   fill: #202020;
   /* height and y, not a scale: a scaled bar would squash its round ends */
   transition:
-    height 0.6s var(--ease-out),
-    y 0.6s var(--ease-out);
+    height 260ms var(--ease-out),
+    y 260ms var(--ease-out);
 }
 
 #how .bytes .bar.head {
@@ -958,7 +995,9 @@ body:has(#how) {
 }
 
 @supports (text-box: trim-both cap alphabetic) {
-  #how .coin .face {
+  #how .coin .face,
+  #sing .coin .amount,
+  .ear .face.amount {
     text-box: trim-both cap alphabetic;
   }
 }
@@ -1103,6 +1142,10 @@ body:has(#how) {
   #sing .show-note {
     font-size: clamp(34px, 9vw, 60px);
   }
+
+  #sing .machine-name {
+    font-size: clamp(12px, 3.4vw, var(--h));
+  }
 }
 
 /* ---- The phone ---- */
@@ -1118,9 +1161,7 @@ body:has(#how) {
   align-items: center;
   justify-content: center;
   gap: 28px;
-  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
-  user-select: none;
-  -webkit-user-select: none;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
 }
 
 /* The orb: a ball of chrome (WebGL), or this flat disc when there's no WebGL or motion is reduced. */
@@ -1170,9 +1211,7 @@ body:has(#how) {
   box-shadow:
     inset 0 -18px 40px rgb(255 255 255 / 0.05),
     0 30px 60px rgb(0 0 0 / 0.5);
-  transition:
-    filter 0.6s,
-    background 0.6s;
+  transition: filter 260ms var(--ease-out);
   animation: breathe 4.8s ease-in-out infinite;
 }
 
@@ -1252,7 +1291,7 @@ body:has(#how) {
   border-radius: 50%;
   background: radial-gradient(closest-side, rgb(236 237 241 / 0.16), rgb(236 237 241 / 0.04) 55%, transparent);
   opacity: 0;
-  transition: opacity 0.6s;
+  transition: opacity 260ms var(--ease-out);
   pointer-events: none;
 }
 
@@ -1473,6 +1512,14 @@ body:has(#how) {
   flex: 1;
 }
 
+.sheet .dest-status {
+  min-height: 1.45em;
+}
+
+.sheet .dest-status:empty {
+  display: block;
+}
+
 .sheet .dest-status.bad {
   color: var(--bad);
 }
@@ -1662,11 +1709,17 @@ body:has(#how) {
   pointer-events: none;
 }
 
-/* Reduced motion: the sheet fades, it doesn't travel. */
+/* Reduced motion: the sheet fades quickly, it doesn't travel. */
 @media (prefers-reduced-motion: reduce) {
   .sheet,
   .sheet[open] {
     transform: none;
+    transition-duration: 180ms;
+  }
+
+  .sheet::backdrop,
+  .sheet[open]::backdrop {
+    transition-duration: 180ms;
   }
 
   @starting-style {
@@ -2273,8 +2326,9 @@ body:has(#listen) {
 /* The amount is struck on the coin, as it is on the phone. */
 #sing .coin .amount {
   margin: 0;
-  font-size: calc(var(--coin) * 0.3);
+  font-size: min(calc(var(--coin) * 0.3), calc(var(--coin) * 1.15 / var(--chars, 3)));
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
   line-height: 1;
   color: var(--black);
@@ -2352,7 +2406,7 @@ body:has(#listen) {
 .sitefoot {
   position: relative;
   margin: 72px -18px -18px;
-  padding: 0 18px 22px;
+  padding: 0 18px max(22px, env(safe-area-inset-bottom));
   background: #202020;
   color: #7bfb70;
   overflow: clip;
@@ -2522,7 +2576,7 @@ body:has(#music) {
   position: relative;
   /* Full bleed, up under the pill, so albums drift off the real edges of the screen. */
   height: 100vh;
-  height: 100dvh;
+  height: 100svh;
   margin: -66px -18px 0;
   overflow: hidden;
   /* A finger can still scroll the page down to the footer; sideways it moves the albums. */
@@ -2704,6 +2758,11 @@ body:has(#music) {
   #sing[data-phone] .phone-go:active {
     transform: none;
     opacity: 0.7;
+  }
+
+  #sing .phone-go .mirror i.glint,
+  #sing .phone-go .mirror i.sheen::after {
+    animation: none;
   }
 }
 
