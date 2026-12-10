@@ -58,7 +58,7 @@ root.innerHTML = `
     <div class="say"><h2>The laptop sings it.</h2><p>The secret becomes sound, with a tune laid under it. Each byte nudges the tune up or down. It always ends on E, home.</p>
       <div class="deep">
         <p>The secret travels as ggwave's audible fast mode: 96 tones, 46.875 Hz apart, from 1,875 Hz up. Each beat plays six at once, one from each band of 16, so a beat carries three bytes. Error-correcting bytes ride along, and the whole song lasts under two seconds.</p>
-        <p>A three-note chime (E5, G♯5, B5) opens it, and the tune sits below 1.8 kHz, under the data, so the decoder never takes it for bytes. The tune is a walk on E major pentatonic: the low three bits of each byte step it up or down.</p>
+        <p>The machine you pick opens it with its own noises and plays the tune in its own voice, below 1.8 kHz, under the data, so the decoder never takes it for bytes. The tune is a walk on E major pentatonic: the low three bits of each byte step it up or down.</p>
       </div>
     </div>
     <div class="art">

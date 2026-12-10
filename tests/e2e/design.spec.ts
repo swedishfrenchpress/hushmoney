@@ -7,7 +7,7 @@ import { CAPTURE_AUDIO, phoneBrowser, phonePage, writeWav } from './support';
 test('the orb loads, and a sung song takes it through heard, catching and caught', async ({ page: laptop }) => {
   await laptop.addInitScript(CAPTURE_AUDIO);
   await laptop.goto('/');
-  await laptop.getByRole('button', { name: 'Sing', exact: true }).click();
+  await laptop.getByRole('button', { name: 'Modem' }).click();
   await laptop.waitForFunction(() => (window as unknown as { __sung: unknown[] }).__sung.length > 0);
   const sung = await laptop.evaluate(() => (window as unknown as { __sung: { rate: number; data: number[] }[] }).__sung[0]);
   const pad = new Array(Math.round(sung.rate * 1)).fill(0);
@@ -51,7 +51,7 @@ test('with reduced motion the flat disc stands in for the 3D orb', async () => {
 
 test('the stave draws dark notes while the laptop sings', async ({ page: laptop }) => {
   await laptop.goto('/?air');
-  await laptop.getByRole('button', { name: 'Sing', exact: true }).click();
+  await laptop.getByRole('button', { name: 'Computer' }).click();
   await expect(laptop.locator('.stop')).toBeVisible({ timeout: 30_000 });
   await laptop.waitForTimeout(1800);
   const dark = await laptop.evaluate(() => {
@@ -137,4 +137,66 @@ test('the sound check rings the chime and the letters, without a song', async ({
   // The letters are each in their own mask, so they can move one at a time.
   await expect(page.locator('.title .ch:not(.sp) > span')).toHaveCount(9);
   expect(errors).toEqual([]);
+});
+
+test('tap a machine: it takes the screen and sings with rings round it, and Stop or Escape gives the page back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(CAPTURE_AUDIO);
+  await page.goto('/?air');
+  await page.waitForFunction(() => !document.querySelector('#sing')!.hasAttribute('data-intro'), null, { timeout: 15_000 });
+  // Every machine has its picture.
+  const painted = (selector: string) =>
+    page.evaluate(
+      (sel) =>
+        [...document.querySelectorAll<HTMLCanvasElement>(sel)].map((c) => {
+          const d = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+          let n = 0;
+          for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+          return n;
+        }),
+      selector,
+    );
+  const row = await painted('.machine canvas');
+  expect(row).toHaveLength(3);
+  for (const n of row) expect(n).toBeGreaterThan(800);
+
+  await page.getByRole('button', { name: 'Modem' }).click();
+  await expect(page.locator('.stop')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.show-note')).toHaveText('Singing. Hold the phone close.');
+  // It has the screen: its picture is large and in the middle, and the row can't be reached.
+  const box = (await page.locator('.singer').boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(box.width).toBeGreaterThanOrEqual(320);
+  expect(box.width % 80).toBe(0); // a whole number of screen pixels to each of its own
+  expect(Math.abs(box.x + box.width / 2 - size.width / 2)).toBeLessThan(2);
+  await expect(page.locator('.steps')).toHaveAttribute('inert', '');
+  // The code is still there for a phone that isn't listening yet, up in the corner.
+  await expect(page.locator('.show-scan .qr svg')).toBeVisible();
+  await expect(page.locator('.show-hint')).toHaveText('No phone listening yet? Scan this to catch the bitcoin.');
+  // One song is playing, and its sound is drawn leaving the machine.
+  expect(await page.evaluate(() => (window as unknown as { __sung: unknown[] }).__sung.length)).toBe(1);
+  await expect.poll(async () => (await painted('.waves'))[0]!, { timeout: 5_000 }).toBeGreaterThan(200);
+
+  await page.locator('.stop').click();
+  await expect(page.locator('.show')).toBeHidden();
+  await expect(page.locator('.steps')).not.toHaveAttribute('inert');
+  // The same song again, on another machine, and Escape stops it.
+  await page.getByRole('button', { name: 'Payphone' }).click();
+  await expect(page.locator('.stop')).toBeVisible({ timeout: 30_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.show')).toBeHidden();
+  await expect(page.locator('.status')).toHaveText('Volume up, no headphones.');
+  expect(errors).toEqual([]);
+});
+
+test('on a developer machine a refused song is still sung, as practice with nothing to catch', async ({ page }) => {
+  await page.route('**/api/song', (route) => route.fulfill({ status: 429, json: { error: "That's all the singing for today. Come back tomorrow." } }));
+  await page.addInitScript(CAPTURE_AUDIO);
+  await page.goto('/?air');
+  await page.getByRole('button', { name: 'Computer' }).click();
+  await expect(page.locator('.show-note')).toHaveText('Practice song. Nothing to catch.', { timeout: 30_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __sung: unknown[] }).__sung.length)).toBe(1);
+  await page.locator('.stop').click();
+  await expect(page.locator('.status')).toHaveText('Volume up, no headphones.');
 });

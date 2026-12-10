@@ -6,13 +6,14 @@
 //   npm run screens -- http://localhost:5195 p-idle     only the shots named
 //
 // The phone's mic is Chrome's fake one, playing WAVs made here: room noise, or
-// a real song from the dev server, chime and all.
+// a real song from the dev server, as the first machine sings it.
 
 import { Wallet } from '@cashu/cashu-ts';
 import { chromium } from '@playwright/test';
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { withChime } from '../src/chime.ts';
+import { MACHINES } from '../src/sing/machines/index.ts';
+import { compose } from '../src/sing/machines/machine.ts';
 import { encode } from '../src/ggwave.ts';
 import { fromHex } from '../shared/song.ts';
 import { fillPool } from './lib/fill-pool.ts';
@@ -71,7 +72,7 @@ async function song(refilled = false) {
 
 // The song as the laptop sings it, after a moment of room, as the phone's mic.
 async function songWav(hex) {
-  const sung = withChime(await encode(fromHex(hex), 48_000), 48_000);
+  const sung = compose(MACHINES[0], fromHex(hex), await encode(fromHex(hex), 48_000), 48_000, true).samples;
   return wav(`song-${hex.slice(2, 8)}`, [...room(1.2), ...sung, ...new Float32Array(48_000 * 3)]);
 }
 
@@ -244,7 +245,7 @@ try {
     await l.waitForFunction(() => !('intro' in document.querySelector('#sing').dataset), null, { timeout: 15_000 });
     await settle(l, 900);
     if (wanted('l-ready')) await shot(l, 'l-ready');
-    await l.getByRole('button', { name: 'Sing', exact: true }).click();
+    await l.getByRole('button', { name: 'Payphone' }).click();
     await l.waitForFunction(() => window.__song, null, { timeout: 30_000 });
     await settle(l, 1900);
     if (wanted('l-singing')) await shot(l, 'l-singing');

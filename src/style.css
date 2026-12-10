@@ -329,7 +329,7 @@ body:has(#sing) {
   margin-top: 28px; /* the score above and the steps below are told apart by space alone */
 }
 
-/* Its numeral hangs to the left, so the words and the orb sit on the M's edge. */
+/* Its numeral hangs to the left, so the words and the machines sit on the M's edge. */
 #sing .step.press {
   margin-left: calc(var(--g) * -1);
 }
@@ -387,29 +387,245 @@ body:has(#sing) {
   height: var(--art);
   margin-left: var(--g);
   display: flex;
-  align-items: flex-end; /* the code and the phone stand on the same line as the orb */
+  align-items: flex-end; /* the code and the phone stand on the same line as the machines */
   gap: 4px;
 }
 
 #sing .step > .listen-link,
-#sing .sing-row {
+#sing .cast,
+#sing .says {
   margin-left: var(--g);
 }
 
-/* The orb, and beside it what it has to say. Nothing here moves the orb. */
-#sing .sing-row {
+/* The machines: three pixel pictures in a row, each a button that sings. They stand on the
+   line the code and the phone stand on; their step's words are a line shorter than step 1's,
+   so the row is a line taller. Each picture is 80 by 72 pixels, shown at a whole number of
+   screen pixels to one of its own (--px) so it stays sharp. */
+#sing .cast {
+  --px: 2;
   display: flex;
-  align-items: flex-start;
-  gap: 28px;
+  align-items: flex-end;
+  gap: 12px;
+  height: calc(var(--art) + var(--h) * 0.98);
+  min-width: 0;
 }
 
-#sing .sing-side {
+#sing .machine {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+#sing .machine canvas {
+  display: block;
+  width: calc(80px * var(--px));
+  max-width: 100%;
+  aspect-ratio: 80 / 72;
+  image-rendering: pixelated;
+  transition: transform 160ms var(--ease-out);
+}
+
+#sing .machine:active canvas {
+  transform: scale(0.97);
+}
+
+/* Its name hangs under the line it stands on. */
+#sing .machine-name {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  translate: -50% 0;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+#sing .machine:focus-visible {
+  outline: 3px solid #202020;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+/* Under the pointer a machine switches on (the picture does that itself) and its name fills in. */
+@media (hover: hover) and (pointer: fine) {
+  #sing .machine:hover .machine-name {
+    background: var(--black);
+    color: var(--green);
+  }
+}
+
+/* Bigger pixels where the row is tall and wide enough to hold them. */
+@media (min-width: 1240px) and (min-height: 770px) {
+  #sing .cast {
+    --px: 3;
+    gap: 16px;
+  }
+}
+
+@media (min-width: 1900px) and (min-height: 1000px) {
+  #sing .cast {
+    --px: 4;
+  }
+}
+
+/* What the page has to say about singing, under the machines' names. */
+#sing .says {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 14px;
-  max-width: 22ch;
-  margin-top: calc(var(--art) / 2 - 0.6em); /* its first line level with the middle of the orb */
+  margin-top: 22px;
+}
+
+/* ---- A machine has the screen. It stands alone in the middle, as large as the window
+   allows, the sound leaving it in rings; the stave runs along the bottom. ---- */
+#sing .show {
+  display: none;
+}
+
+#sing[data-view='asking'] .show,
+#sing[data-view='singing'] .show {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px 18px 150px; /* the stave has the bottom */
+  background: var(--green);
+}
+
+#sing .waves {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* --px is set by the page: the most whole pixels that fit. */
+#sing .singer {
+  position: relative;
+  width: calc(80px * var(--px));
+  height: calc(72px * var(--px));
+  image-rendering: pixelated;
+  view-transition-name: machine;
+}
+
+#sing .show-note {
+  position: relative;
+  min-height: 1em;
+  margin: 0;
+  font-size: var(--fs-lead);
+  font-weight: 600;
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+#sing .show .stop {
+  position: relative;
+  min-height: 48px;
+  padding: 0 26px;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* For a phone that isn't listening yet: step 1's code, moved up into the corner, with a line
+   beside it. The code keeps its own green ground, so the rings never run through it. */
+#sing .show-scan {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+#sing .show-hint {
+  max-width: 18ch;
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+#sing .show-scan .qr {
+  box-sizing: content-box;
+  width: clamp(96px, 11vw, 150px);
+  padding: 8px;
+  margin: -8px;
+}
+
+/* One code, in the step or in the corner: the browser moves it between the two. */
+#sing[data-view='ready'] .step-art .qr,
+#sing .show-scan .qr {
+  view-transition-name: qr;
+}
+
+/* Until the song starts there is nothing to stop; the button keeps its place. */
+#sing .show .stop:disabled {
+  visibility: hidden;
+}
+
+#sing[data-view='asking'] .score,
+#sing[data-view='singing'] .score {
+  position: fixed;
+  z-index: 6;
+  left: 18px;
+  right: 18px;
+  bottom: 24px;
+  width: auto;
+  height: clamp(72px, 12vh, 120px);
+  margin: 0;
+}
+
+/* The tapped machine grows from the row to the middle of the screen, and back: one picture
+   moved into the other by the browser, its pixels kept sharp on the way. */
+::view-transition-group(machine),
+::view-transition-group(qr) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+::view-transition-old(machine),
+::view-transition-new(machine) {
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sing .machine canvas,
+  #sing .machine-name {
+    transition: none;
+  }
 }
 
 
@@ -473,114 +689,6 @@ body:has(#sing) {
   line-height: 1;
   letter-spacing: -0.04em;
   text-transform: uppercase;
-}
-
-/* The SING button is the orb: a square of ball with the word under it, both one button. */
-#sing .actions {
-  /* The orb is the button and the biggest picture on the page. Its words are a line shorter
-     than step 1's, so it is a line taller and ends level with the code and the phone. */
-  --s: calc(var(--art) + var(--h) * 0.98);
-  position: relative;
-  flex: none;
-  width: var(--s);
-  height: var(--s);
-}
-
-#sing .orb-host {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--s);
-  height: var(--s);
-  transition: transform 0.35s var(--ease-out);
-  will-change: transform;
-}
-
-/* Swelling toward the pointer is slow and soft; a press answers at once. */
-#sing .orb-host[data-pressed] {
-  transition-duration: 160ms;
-}
-
-#sing .orb-host .orb {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 1;
-  width: 160%;
-  height: 160%;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-#sing .orb-host .disc {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: #202020;
-}
-
-/* The play / pause drop sits on the middle of the orb, above the chrome. */
-#sing .orb-host .goo {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 2;
-  width: 60%;
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-
-#sing .orb-host .goo svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-#sing .orb-host.gl .disc {
-  display: none;
-}
-
-#sing .sing,
-#sing .stop {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--black);
-  cursor: pointer;
-}
-
-/* The word stays for screen readers; the orb and its play drop are the sighted button. */
-#sing .sing-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-#sing .sing:disabled {
-  cursor: default;
-}
-
-#sing .sing:disabled ~ .orb-host,
-#sing .sing:disabled {
-  opacity: 1;
-}
-
-#sing .sing:focus-visible,
-#sing .stop:focus-visible {
-  outline: 3px solid #202020;
-  outline-offset: 6px;
-  border-radius: 12px;
 }
 
 #sing .note {
@@ -953,7 +1061,7 @@ body:has(#how) {
   }
 }
 
-/* Narrow windows: one column, and what the orb says goes under it. */
+/* Narrow windows: one column. */
 @media (max-width: 820px) {
   #sing .steps {
     grid-template-columns: 1fr;
@@ -962,15 +1070,6 @@ body:has(#how) {
 
   #sing .step.press {
     margin-left: 0;
-  }
-
-  #sing .sing-row {
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  #sing .sing-side {
-    margin-top: 0;
   }
 }
 

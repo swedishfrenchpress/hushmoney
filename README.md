@@ -7,20 +7,21 @@ Live at <https://hushmoney.cash>. It started as trick 4 of [magical.cash](https:
 ```sh
 npm install
 npm run dev          # http://localhost:5173, API included
-npm run songs -- testpool 20   # free testnut songs in the dev server's pool; Sing needs songs in it
+npm run songs -- testpool 20   # free testnut songs in the dev server's pool, for a phone to catch
 npm test             # unit tests, offline, with a fake mint
 npm run test:live    # against the real testnut (about 3 minutes)
 npm run test:e2e     # browser tests in the preinstalled Chromium
 npm run lint         # strict tsc, then scripts/lint.mjs
 ```
 
-The laptop page is `/`. It shows a QR code for the phone page, `/listen`, and a Sing button. Each song opens with a three-note chime, and its real tones scroll across a stave as it sings. A phone that opens `/` is sent to `/listen`, where a chrome orb listens, locks on, and turns into a gold coin when the song lands.
+The laptop page is `/`. It shows a QR code for the phone page, `/listen`, and three old machines: a payphone, a modem, a home computer. Tap one and it takes the whole screen and sings the song: its own noises first, then the data with the song's tune beneath it in its own voice. Its picture moves with what it plays, the sound is drawn leaving it in rings, the real tones scroll across a stave along the bottom, and the QR code moves up into a corner for a phone that isn't listening yet. A phone that opens `/` is sent to `/listen`, where a chrome orb listens, locks on, and turns into a gold coin when the song lands.
 
 ## Trying it without a phone
 
-- **Two tabs, no speaker or mic:** open `http://localhost:5173/?air` and `http://localhost:5173/listen?air` in the same browser. Tap the orb in the second, then Sing in the first. In dev, the laptop tab posts each song to a BroadcastChannel as well; `?air` keeps its speakers quiet, and the listener hears the channel instead of the mic.
+- **No songs, or the day's cap reached:** on the dev server the laptop still sings. When the server won't hand out a song it sings a practice one, with no coins in it, and says so. A deployed site shows the server's message instead.
+- **Two tabs, no speaker or mic:** open `http://localhost:5173/?air` and `http://localhost:5173/listen?air` in the same browser. Tap the orb in the second, then a machine in the first. In dev, the laptop tab posts each song to a BroadcastChannel as well; `?air` keeps its speakers quiet, and the listener hears the channel instead of the mic.
 - **A fake phone:** `npm run catch -- http://localhost:5173` runs `happy`, `race`, `spent` and `lost` against the dev server with the phone's own wallet code; add `caps` for the per-connection cap.
-- **The decoder through a software room:** `npm run air` prints a pass rate per ggwave mode and condition.
+- **The decoder through a software room:** `npm run air` prints a pass rate per ggwave mode and condition, for a song sung by the payphone; `npm run air -- 20 modem` (or `computer`) tries another machine.
 - **Every state, as pictures:** `npm run screens -- http://localhost:5195` (with a dev server on 5195) writes screenshots and recordings to `design/screens/`.
 
 ## Funding the songs
@@ -61,9 +62,12 @@ Open the `https://…ngrok-free.app` address on the laptop too, so its QR code p
 - `scripts/songs.mjs`, `scripts/lib/make-songs.ts`: fund the admin's stash and make the songs, on the admin's machine (below).
 - `server/guard.ts`: the daily budget, the caps per phone and per connection, one-time claims and the Turnstile check, counted as `hushmoney:*` in Redis. `server/lnproxy.ts`, `server/fakeln.ts`: the Lightning send's server half.
 - `src/ggwave.ts`: ggwave's WASM. The decoder resamples to 48 kHz and feeds whole frames, since ggwave loses the song at 44.1 kHz otherwise.
-- `src/chime.ts`: the three notes before the data, under ggwave's band.
+- `src/chime.ts`: the title's three bells, under ggwave's band.
+- `src/melody.ts`: the tune every song has, made from its bytes.
 - `src/footer.ts`: the footer, SHHHHHHH with a chrome orb for its full stop.
 - `src/sing/`: the laptop. `main.ts` sings on repeat and watches the coins at the mint (NUT-17); `score.ts` reads the song's tones; `stave.ts` draws them.
+- `src/sing/waves.ts`: the rings round the machine. What stands at a distance is what the speaker played that long ago, its real tones slowed 600 times so they can be seen.
+- `src/sing/machines/`: what sings. Each machine (`payphone.ts`, `modem.ts`, `computer.ts`) is a list of sounds and a pixel picture drawn from that same list, so a light or a key changes on the sound it belongs to. `synth.ts` makes the sounds (nothing is recorded), `machine.ts` puts a machine's noises round the data, `cast.ts` is the row of three and the large one that sings. Anything a machine plays while the data sounds must stay under 1.8 kHz; `tests/unit/machines.test.ts` holds each one to that.
 - `src/listen/`: the phone.
   - `mic.ts` and `tap.ts`: raw audio, its level, and whether a song is in the air.
   - `wallet.ts`: the catch, recovery, and handing out.

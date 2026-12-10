@@ -1,8 +1,8 @@
 import { toneHz, type Beat } from './score';
 
 // The song drawn as it sings: the real tones of each beat as noteheads on a
-// stave, scrolling past a playhead and lighting up as they sound. The chime's
-// three notes sit low; ggwave's data sparkles above them. Pitch is drawn on a
+// stave, scrolling past a playhead and lighting up as they sound. The machine's
+// own tones come first, larger; ggwave's data sparkles after them. Pitch is drawn on a
 // log scale, as on a real stave, from 560 Hz at the bottom to 6.6 kHz at the top.
 
 export interface Note {
@@ -77,7 +77,7 @@ export class Stave {
   private playX = (w: number) => w * 0.3;
 
   private x(n: Note, songTime: number, w: number) {
-    if (this.still) return 24 + (n.t / 3) * (w - 48); // the whole song laid out, unmoving
+    if (this.still) return 24 + (n.t / 4) * (w - 48); // the whole song laid out, unmoving: four seconds holds the longest
     return this.playX(w) + (n.t - songTime) * PX_PER_S;
   }
 

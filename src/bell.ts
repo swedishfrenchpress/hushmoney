@@ -1,7 +1,6 @@
 import { degreeHz } from './melody';
 
-// A small bell, like the one the laptop plays under the song, for the pages that
-// let you hear a tune. Sound starts only from a tap, on a context made then.
+// A small bell, for the pages that let you hear a song's tune. Sound starts only from a tap, on a context made then.
 
 let ctx: AudioContext | null = null;
 

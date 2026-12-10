@@ -7,7 +7,7 @@ test('the laptop sings, a phone hears it through its mic and claims it, and the 
   laptop.on('load', () => loads++);
   await laptop.goto('/');
   await expect(laptop.locator('.scan .qr svg')).toBeVisible();
-  await laptop.getByRole('button', { name: 'Sing', exact: true }).click();
+  await laptop.getByRole('button', { name: 'Payphone' }).click();
   await expect(laptop.locator('.stop')).toBeVisible({ timeout: 30_000 });
 
   // What the laptop played, as a WAV for the phone's fake mic, with a little room either side.

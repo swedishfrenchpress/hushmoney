@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
-import { chime, chimeSeconds, CHIME, withChime } from '../../src/chime';
+import { chime, chimeSeconds, CHIME } from '../../src/chime';
 import { encode } from '../../src/ggwave';
 import { score, scoreOf, TONES } from '../../src/sing/score';
-import { MINTS, packSong, unpackSong } from '../../shared/song';
-import { hearAll, join, noisy, resample, silence } from '../support/audio';
+import { MINTS, packSong } from '../../shared/song';
+import { hearAll, join, silence } from '../support/audio';
 
 const song = () => packSong(MINTS[1], new Uint8Array(randomBytes(16)));
 
@@ -15,29 +15,8 @@ describe('the chime', () => {
     expect(chime(48_000).length).toBe(Math.round(chimeSeconds() * 48_000));
   });
 
-  for (const [laptop, phone] of [
-    [48_000, 48_000],
-    [48_000, 44_100],
-    [44_100, 44_100],
-    [44_100, 48_000],
-  ]) {
-    test(`a song with the chime is heard just the same, sung at ${laptop} Hz and heard at ${phone} Hz`, async () => {
-      const bytes = song();
-      const sung = resample(withChime(await encode(bytes, laptop), laptop), laptop, phone);
-      const air = noisy(join(silence(0.3, phone), sung, silence(0.3, phone)), 0.15, laptop);
-      expect((await hearAll(air, phone)).map(unpackSong)).toEqual([unpackSong(bytes)]);
-    });
-  }
-
   test('the chime alone is never heard as a song', async () => {
     expect(await hearAll(join(chime(48_000), chime(48_000), silence(1, 48_000)), 48_000)).toEqual([]);
-  });
-
-  test('looping chime and song, as the laptop does, every song is heard', async () => {
-    const bytes = song();
-    const one = withChime(await encode(bytes, 48_000), 48_000);
-    const air = join(one, silence(1.8, 48_000), one, silence(1.8, 48_000), one);
-    expect((await hearAll(air, 48_000)).map(unpackSong)).toEqual([unpackSong(bytes), unpackSong(bytes), unpackSong(bytes)]);
   });
 });
 

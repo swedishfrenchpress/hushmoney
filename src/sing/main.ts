@@ -1,30 +1,33 @@
 import '../style.css';
 import type { Proof, Wallet } from '@cashu/cashu-ts';
 import { qrBlob } from '../qrblob';
-import { fromHex, unpackSong, type SongResult } from '../../shared/song';
+import { fromHex, MINTS, packSong, SEED_BYTES, toHex, unpackSong, type SongResult } from '../../shared/song';
 import { air } from '../air';
 import { api } from '../api';
-import { tuneNotes, withMelody } from '../melody';
-import { chime, chimeNotes, chimeSeconds, withChime } from '../chime';
+import { chime } from '../chime';
 import { encode, warmGgwave, type Mode } from '../ggwave';
 import { humanToken, prepare } from '../human';
 import { Backdrop } from './backdrop';
 import { BTC_MARK } from '../btc';
 import { footer } from '../footer';
 import { intro } from './intro';
-import { Goo } from './goo';
-import { SingOrb } from './singorb';
 import { makeOrb, type Orb } from '../listen/orb';
 import { splitTitle } from './letters';
 import { TitleBells } from './titlebells';
 import { scoreOf } from './score';
 import { notesOf, Stave } from './stave';
+import { Waves } from './waves';
+import { MACHINES } from './machines';
+import { Cast } from './machines/cast';
+import { compose, HEIGHT, pitches, WIDTH, type Machine } from './machines/machine';
+import { render } from './machines/synth';
 
-// The laptop: a QR code that opens the listener on a phone, and a button that
-// sings. Each song opens with a three-note chime, and its real tones scroll
-// across a stave as it sings. It sings the same song every couple of seconds
-// until a phone claims the coins, which it sees at the mint the moment it
-// happens (NUT-17).
+// The laptop: a QR code that opens the listener on a phone, and three old
+// machines. Tap one and it takes the whole screen and sings: its own noises,
+// then the data with the song's tune beneath it, while the sound is drawn
+// leaving it in rings and the song's real tones scroll across a stave. It sings
+// the same song every couple of seconds until a phone claims the coins, which
+// it sees at the mint the moment it happens (NUT-17).
 
 const GAP_MS = 1800;
 const GIVE_UP_MS = 3 * 60_000;
@@ -67,6 +70,16 @@ function start() {
           <button class="pill again" type="button">Sing another</button>
         </div>
       </div>
+      <div class="show">
+        <canvas class="waves" aria-hidden="true"></canvas>
+        <canvas class="singer" aria-hidden="true"></canvas>
+        <div class="show-scan">
+          <p class="show-hint">No phone listening yet? Scan this to catch the bitcoin.</p>
+          ${qr(listenUrl)}
+        </div>
+        <p class="show-note" role="status"></p>
+        <button class="pill stop" type="button">Stop</button>
+      </div>
       <div class="steps reveal">
         <section class="step scan">
           <div class="step-copy">
@@ -82,18 +95,12 @@ function start() {
         <section class="step press">
           <div class="step-copy">
             <span class="num">2</span>
-            <p class="step-text">Press this button to hear the money.</p>
+            <p class="step-text">Tap a machine to hear the money.</p>
           </div>
-          <div class="sing-row">
-            <div class="actions">
-              <span class="orb-host" aria-hidden="true"><span class="disc"></span><span class="goo"></span></span>
-              <button class="sing" type="button"><span class="sing-label">Sing</span></button>
-              <button class="stop" type="button" hidden><span class="sing-label">Stop</span></button>
-            </div>
-            <div class="sing-side">
-              <p class="note status" role="status"></p>
-              <button class="quiet volume" type="button">Test the sound</button>
-            </div>
+          <div class="cast" role="group" aria-label="Machines"></div>
+          <div class="says">
+            <p class="note status" role="status"></p>
+            <button class="quiet volume" type="button">Test the sound</button>
           </div>
         </section>
       </div>
@@ -103,20 +110,21 @@ function start() {
   if (matchMedia('(pointer: coarse) and (hover: none) and (max-width: 820px)').matches) root.dataset.phone = '';
   if ('phone' in root.dataset) mirrorButton(root.querySelector<HTMLAnchorElement>('.phone-go')!);
   const foot = footer(root);
+  const clock = () => context?.currentTime ?? 0;
   const title = root.querySelector<HTMLElement>('.title')!;
-  const bells = new TitleBells(splitTitle(title), () => context?.currentTime ?? 0);
-  const goo = new Goo(root.querySelector<HTMLElement>('.goo')!);
-  const orb = new SingOrb(root.querySelector<HTMLElement>('.orb-host')!, root.querySelector<HTMLElement>('.actions')!, () => context?.currentTime ?? 0);
-  const scan = root.querySelector<HTMLElement>('.scan')!;
-  const stave = new Stave(root.querySelector<HTMLCanvasElement>('.stave')!, () => context?.currentTime ?? 0);
-  const backdrop = new Backdrop(root.querySelector<HTMLCanvasElement>('.backdrop')!, () => context?.currentTime ?? 0);
+  const bells = new TitleBells(splitTitle(title));
+  const stave = new Stave(root.querySelector<HTMLCanvasElement>('.stave')!, clock);
+  const backdrop = new Backdrop(root.querySelector<HTMLCanvasElement>('.backdrop')!);
+  const show = root.querySelector<HTMLElement>('.show')!;
+  const singerCanvas = root.querySelector<HTMLCanvasElement>('.singer')!;
+  const waves = new Waves(root.querySelector<HTMLCanvasElement>('.waves')!, clock);
+  const cast = new Cast(root.querySelector<HTMLElement>('.cast')!, singerCanvas, clock, (machine) => void begin(machine));
   const amount = root.querySelector<HTMLElement>('.amount')!;
   const status = root.querySelector<HTMLElement>('.status')!;
-  const singButton = root.querySelector<HTMLButtonElement>('.sing')!;
+  const showNote = root.querySelector<HTMLElement>('.show-note')!;
   const stopButton = root.querySelector<HTMLButtonElement>('.stop')!;
-  const volume = root.querySelector<HTMLButtonElement>('.volume')!;
-  const singLabel = singButton.querySelector<HTMLElement>('.sing-label')!;
-  root.querySelector('.again')!.addEventListener('click', () => singButton.click());
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let singer: Machine = MACHINES[0]!; // the machine tapped last: it sings, and Sing another has it sing again
 
   // The caught screen's coin is the phone's: the same ball, turning into the same pale coin.
   // It is made when a song is caught and thrown away when the next one starts.
@@ -138,28 +146,70 @@ function start() {
     });
   }
 
+  // The machine as large as the window lets it be, at a whole number of screen pixels to one of
+  // its own, and the rings told where it stands.
+  function fit() {
+    const px = Math.max(2, Math.min(10, Math.floor(Math.min((innerWidth * 0.5) / WIDTH, (innerHeight - 330) / HEIGHT))));
+    show.style.setProperty('--px', String(px));
+    const box = singerCanvas.getBoundingClientRect();
+    if (box.width) waves.place(box.left + singer.mouth[0] * px, box.top + singer.mouth[1] * px, px);
+  }
+  addEventListener('resize', fit);
+
   type View = 'ready' | 'asking' | 'singing' | 'caught';
-  function view(next: View, text = '', bad = false) {
-    scan.hidden = next === 'singing' || next === 'caught';
+  const taken = (v: string | undefined) => v === 'asking' || v === 'singing'; // the machine has the screen
+  function paint(next: View, text: string, bad: boolean) {
     root.dataset.view = next;
     foot.look(next === 'singing' ? 'heard' : next === 'caught' ? 'caught' : 'listening');
     showCoin(next === 'caught');
-    goo.set(next === 'singing' ? 'pause' : 'play');
-    orb.loading(next === 'asking');
-    goo.load(next === 'asking');
-    stopButton.hidden = next !== 'singing';
-    singButton.hidden = next === 'singing';
-    singButton.disabled = next === 'asking';
-    // Before a song: the one thing that makes it fail, said where the button is.
+    cast.show(taken(next) ? singer : null);
+    // Everything under the machine is out of reach while it has the screen.
+    for (const el of [...root.querySelector('.stage')!.children, root.querySelector('.sitefoot')]) if (el && el !== show) el.toggleAttribute('inert', taken(next));
+    stopButton.disabled = next !== 'singing';
+    showNote.textContent = next === 'asking' ? 'Getting a song.' : next === 'singing' ? text : '';
+    // Before a song: the one thing that makes it fail, said where the machines are.
     status.textContent = text || (next === 'ready' ? 'Volume up, no headphones.' : '');
     status.classList.toggle('bad', bad);
-    volume.hidden = next !== 'ready';
+    if (taken(next)) fit();
+  }
+
+  // The tapped machine grows from its place in the row to the middle of the screen, and goes
+  // back the same way: the browser moves one picture into the other. Where it can't, or with
+  // reduced motion, the screen just changes.
+  let moves = 0;
+  function view(next: View, text = '', bad = false) {
+    const opening = taken(next);
+    const row = cast.pictureOf(singer);
+    if (opening === taken(root.dataset.view) || next === 'caught' || still || !document.startViewTransition) return paint(next, text, bad);
+    // Only one thing on the page may be called the machine at a time, and a tap can cut the last move short.
+    const mine = ++moves;
+    for (const machine of MACHINES) cast.pictureOf(machine).style.removeProperty('view-transition-name');
+    if (opening) row.style.setProperty('view-transition-name', 'machine');
+    const moved = document.startViewTransition(() => {
+      paint(next, text, bad);
+      row.style.setProperty('view-transition-name', opening ? 'none' : 'machine');
+    });
+    moved.ready.catch(() => {}); // cut short: the screen has changed all the same
+    const done = () => mine === moves && row.style.removeProperty('view-transition-name');
+    moved.finished.then(done, done);
   }
 
   let current: Current | null = null;
   let context: AudioContext | null = null;
   let quit: (() => void) | null = null;
   const stopSinging = () => quit?.();
+
+  // Samples on their way to the speakers. Dev only: ?air sings to the other tab alone, and keeps the speakers quiet.
+  function speakers(ctx: AudioContext, samples: Float32Array<ArrayBuffer>) {
+    const buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+    buffer.copyToChannel(samples, 0);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    const out = ctx.createGain();
+    if (air && new URLSearchParams(location.search).has('air')) out.gain.value = 0;
+    source.connect(out).connect(ctx.destination);
+    return source;
+  }
 
   const wallets = new Map<string, Promise<Wallet>>();
   function walletFor(mint: string): Promise<Wallet> {
@@ -200,19 +250,31 @@ function start() {
     };
   }
 
-  async function sing(c: Current) {
+  async function sing(c: Current, machine: Machine) {
     context ??= new AudioContext();
     await context.resume();
     const ctx = context;
-    const raw = await Promise.all(MODES.map((m) => encode(fromHex(c.song)!, ctx.sampleRate, m)));
-    const songs = raw.map((samples) => withChime(withMelody(samples, ctx.sampleRate, fromHex(c.song)!), ctx.sampleRate));
-    const scores = await Promise.all(MODES.map(async (m) => notesOf(await scoreOf(fromHex(c.song)!, m), chimeSeconds(), chimeNotes())));
-    const tunes = raw.map((samples) => tuneNotes(fromHex(c.song)!, samples.length / ctx.sampleRate).map((n) => ({ t: n.t + chimeSeconds(), degree: n.degree })));
+    const bytes = fromHex(c.song)!;
+    const raw = await Promise.all(MODES.map((m) => encode(bytes, ctx.sampleRate, m)));
+    const scores = await Promise.all(MODES.map((m) => scoreOf(bytes, m)));
+    // Each mode two ways: the first time through opens with the machine's intro, the rest go straight to its lead.
+    const plays = raw.map((data, i) =>
+      [true, false].map((first) => {
+        const play = compose(machine, bytes, data, ctx.sampleRate, first);
+        return {
+          play,
+          seconds: play.samples.length / ctx.sampleRate,
+          notes: notesOf(scores[i]!, play.dataAt, pitches(play)),
+          beats: scores[i]!.map((b) => ({ ...b, t: b.t + play.dataAt })),
+        };
+      }),
+    );
     let caught = false;
     // Listening for the claim starts now but isn't waited for: it needs the mint's keys and a
     // socket, which takes seconds, and the song should not wait on it. A phone can only claim
-    // once it has heard the song, which is longer than that.
-    const watching = watch(c, () => {
+    // once it has heard the song, which is longer than that. A practice song has no coins to watch.
+    const practice = !c.proofs.length;
+    const watching = practice ? Promise.resolve(() => {}) : watch(c, () => {
       if (caught) return;
       caught = true;
       quit?.();
@@ -222,45 +284,31 @@ function start() {
       stave.caught();
       backdrop.caught();
       bells.settle();
-      orb.rest();
+      speakers(ctx, render(machine.caught.sounds, ctx.sampleRate, machine.caught.seconds)).start();
       view('caught', 'Caught.');
-      singLabel.textContent = 'Sing another';
     });
     const stopWatching = () => void watching.then((stop) => stop(), () => {});
 
-    const buffers = songs.map((samples) => {
-      const b = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-      b.copyToChannel(samples, 0);
-      return b;
-    });
-    // Dev only: ?air sings to the other tab alone, and keeps the speakers quiet.
-    const out = ctx.createGain();
-    if (air && new URLSearchParams(location.search).has('air')) out.gain.value = 0;
-    out.connect(ctx.destination);
-
-    view('singing', 'Singing. Hold the phone close.');
+    view('singing', practice ? 'Practice song. Nothing to catch.' : 'Singing. Hold the phone close.');
     let source: AudioBufferSourceNode | null = null;
     let gap = 0;
     let round = 0;
     const once = () => {
-      const i = round++ % buffers.length;
-      source = ctx.createBufferSource();
-      source.buffer = buffers[i];
-      source.connect(out);
+      const { play, seconds, notes, beats } = plays[round % plays.length]![round ? 1 : 0]!;
+      round++;
+      source = speakers(ctx, play.samples);
       source.onended = () => (gap = window.setTimeout(once, GAP_MS));
-      // A moment ahead, so the stave and the sound start together.
+      // A moment ahead, so the pictures and the sound start together.
       const at = ctx.currentTime + 0.05;
-      stave.loop(at, scores[i]);
-      bells.loop(at, tunes[i]);
-      orb.loop(at, tunes[i]);
-      backdrop.loop(at, tunes[i]);
+      stave.loop(at, notes);
+      waves.loop(at, play, beats, seconds);
+      cast.play(at, seconds, play.sounds, beats);
       source.start(at);
-      air?.postMessage({ samples: songs[i], sampleRate: ctx.sampleRate });
+      air?.postMessage({ samples: play.samples, sampleRate: ctx.sampleRate });
     };
     const giveUp = window.setTimeout(() => {
       quit?.();
-      view('ready', 'Nobody caught it. Sing it again?');
-      singLabel.textContent = 'Sing again';
+      view('ready', 'Nobody caught it. Tap a machine to sing it again.');
     }, GIVE_UP_MS);
     quit = () => {
       quit = null;
@@ -269,11 +317,9 @@ function start() {
       clearTimeout(gap);
       clearTimeout(giveUp);
       stave.rest();
-      backdrop.rest();
-      bells.rest();
-      orb.rest();
+      waves.rest();
+      cast.rest();
       stopWatching();
-      out.disconnect();
     };
     once();
     // If the mint can't be reached the laptop could never say "Caught", so say so instead of singing on.
@@ -285,32 +331,29 @@ function start() {
     });
   }
 
-  // The sound check: the chime on its own, so the volume is right before the song. The title rings it too.
+  // The sound check: the title's three bells, so the volume is right before a song. A click on the title rings them too.
   const soundCheck = () => {
-    if (quit) return;
+    if (quit || starting) return;
     context ??= new AudioContext();
-    const ctx = context;
-    void ctx.resume();
-    const samples = chime(ctx.sampleRate);
-    const b = ctx.createBuffer(1, samples.length, ctx.sampleRate);
-    b.copyToChannel(samples, 0);
-    const src = ctx.createBufferSource();
-    src.buffer = b;
-    src.connect(ctx.destination);
-    src.start();
+    void context.resume();
+    speakers(context, chime(context.sampleRate)).start();
     bells.chime();
   };
   title.addEventListener('click', soundCheck);
-  volume.addEventListener('click', soundCheck);
+  root.querySelector('.volume')!.addEventListener('click', soundCheck);
 
-  // One song at a time: a second click while the first is starting is ignored.
+  // A song with nothing in it: the right shape and a random seed, for the test mint.
+  const practiceSong = (): Current => ({ song: toHex(packSong(MINTS[1]!, crypto.getRandomValues(new Uint8Array(SEED_BYTES)))), sats: 0, mint: MINTS[1]!, proofs: [] });
+
+  // A tap on a machine: it takes the screen, a song is fetched if none is waiting, and it sings.
+  // One song at a time: a second tap while the first is starting is ignored.
   let starting = false;
-  singButton.addEventListener('click', async () => {
+  async function begin(machine: Machine) {
     if (starting || quit) return;
     starting = true;
-    // Made inside the click: browsers only play sound after one.
+    singer = machine;
+    // Made inside the tap: browsers only play sound after one.
     context ??= new AudioContext();
-    // From the press until the song starts (fetching it, then making its sound) the ball is loading.
     view('asking');
     try {
       if (!current) {
@@ -321,12 +364,14 @@ function start() {
           const { normalizeProofAmounts } = await cashu();
           current = { song: r.song, sats: r.sats, mint: song.mint, proofs: normalizeProofAmounts(r.proofs) };
         } catch (e) {
-          return view('ready', (e as Error).message, true);
+          // On a developer's machine a refusal (the day's cap, an empty pool) still gets a song to
+          // hear and see, with no coins in it. It isn't kept, so the next tap asks for a real one again.
+          if (!import.meta.env.DEV) return view('ready', (e as Error).message, true);
         } finally {
           prepare();
         }
       }
-      await sing(current);
+      await sing(current ?? practiceSong(), machine);
     } catch (e) {
       console.error(e);
       stopSinging();
@@ -334,17 +379,20 @@ function start() {
     } finally {
       starting = false;
     }
-  });
+  }
+  root.querySelector('.again')!.addEventListener('click', () => void begin(singer));
 
-  stopButton.addEventListener('click', () => {
-    quit?.();
+  const stop = () => {
+    if (!quit) return; // nothing is singing: still fetching, or already stopped
+    quit();
     view('ready');
-    singLabel.textContent = 'Sing';
-  });
+  };
+  stopButton.addEventListener('click', stop);
+  addEventListener('keydown', (e) => e.key === 'Escape' && stop());
 
   view('ready');
   warmGgwave();
-  void cashu().catch(() => {}); // fetched now, so it's there by the first press
+  void cashu().catch(() => {}); // fetched now, so it's there by the first tap
   prepare();
   void intro(root);
   import('./phone3d').then((m) => m.phone(root.querySelector<HTMLCanvasElement>('.phone')!)).catch(() => root.querySelector('.phone')?.setAttribute('hidden', ''));
