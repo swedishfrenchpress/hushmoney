@@ -1007,11 +1007,12 @@ body:has(#how) {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: #e4e9e1;
-  box-shadow: inset 0 0 0 2.5px #202020;
+  background: #ffd147;
+  box-shadow: inset 0 0 0 3px #181818;
 }
 
-#how .coin.gl .disc {
+#how .coin.gl .disc,
+#how .coin.pixel-coin-on .disc {
   display: none;
 }
 
@@ -1023,6 +1024,16 @@ body:has(#how) {
   height: 160%;
   transform: translate(-50%, -50%);
   pointer-events: none;
+  z-index: -1;
+}
+
+#how .coin .pixel-coin {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
   z-index: -1;
 }
 
@@ -1241,15 +1252,30 @@ body:has(#how) {
 }
 
 .ear .payphone {
-  width: min(100vw, 440px);
-  height: clamp(420px, 64svh, 560px);
+  position: fixed;
+  inset: 0;
+  left: auto;
+  top: auto;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  z-index: 1;
   border-radius: 0;
   image-rendering: pixelated;
 }
 
 .ear.payphone-on {
+  isolation: auto; /* allow fixed .payphone and .face to layer cleanly under #listen .top and float above while dragged */
   touch-action: none;
   cursor: grab;
+}
+
+.ear.payphone-on:active {
+  transform: none;
+}
+
+.ear.grabbing .payphone {
+  z-index: 30;
 }
 
 .ear.payphone-on.grabbing {
@@ -1493,6 +1519,7 @@ body:has(#how) {
    so a long address gives way to the balance instead of running under it. */
 #listen .top {
   position: fixed;
+  z-index: 20;
   top: max(16px, env(safe-area-inset-top));
   left: 16px;
   right: 16px;
@@ -2363,16 +2390,18 @@ body:has(#listen) {
   margin-left: calc(var(--coin) * 0.023);
 }
 
-/* Without WebGL, or with reduced motion, the coin is a flat pale disc. */
+/* Fallback before the pixel canvas paints: the same gold disc. */
 #sing .coin .disc {
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: 50%;
-  background: #e4e9e1;
+  background: #ffd147;
+  box-shadow: inset 0 0 0 3px #181818;
 }
 
-#sing .coin.gl .disc {
+#sing .coin.gl .disc,
+#sing .coin.pixel-coin-on .disc {
   display: none;
 }
 
@@ -2385,6 +2414,16 @@ body:has(#listen) {
   height: 160%;
   transform: translate(-50%, -50%);
   pointer-events: none;
+}
+
+#sing .coin .pixel-coin {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
 }
 
 /* The amount is struck on the coin, as it is on the phone. */
@@ -2411,9 +2450,9 @@ body:has(#listen) {
 /* The one thing this screen says, sized from the title it hangs under. */
 #sing .received-line {
   margin: 0;
-  font-size: max(44px, calc(var(--title) * 0.38)); /* sized for the widest line, "Money talks.": it stays inside the column at every width */
+  font-size: max(40px, calc(var(--title) * 0.34)); /* fits the widest machine line ("YOU COLLECTED.") inside the column at every width */
   font-weight: 600;
-  line-height: 0.9;
+  line-height: 0.94;
   letter-spacing: -0.04em;
   text-transform: uppercase;
 }
@@ -3027,6 +3066,8 @@ body:has(#music) {
 
 #listen .nowallet {
   margin-top: 6px;
+  margin-inline: auto;
+  justify-self: center;
   font-size: var(--fs-small);
   text-align: center;
   text-wrap: balance;
@@ -3036,13 +3077,15 @@ body:has(#music) {
   min-height: 0;
 }
 
-/* How it works: the coin's amount is stamped on once the coin has turned to silver. */
-#how .coin.gl .face {
+/* How it works: the coin's amount is stamped on once the coin has turned. */
+#how .coin.gl .face,
+#how .coin.pixel-coin-on .face {
   opacity: 0;
   transition: opacity 300ms 550ms ease;
 }
 
-#how .coin.gl.turned .face {
+#how .coin.gl.turned .face,
+#how .coin.pixel-coin-on.turned .face {
   opacity: 1;
 }
 

@@ -11,7 +11,7 @@ import { Backdrop } from './backdrop';
 import { BTC_MARK, satLabel } from '../btc';
 import { footer } from '../footer';
 import { intro } from './intro';
-import { makeOrb, type Orb } from '../listen/orb';
+import { makePixelCoin, type PixelCoin } from '../coin';
 import { splitTitle } from './letters';
 import { pyramid } from './pyramid';
 import { TitleBells } from './titlebells';
@@ -64,7 +64,7 @@ function start() {
           <p class="amount">${BTC_MARK}<span class="n"></span></p>
         </div>
         <div class="received-side">
-          <p class="received-line"><span>Money talks.</span> <span>You don't.</span></p>
+          <p class="received-line"><span>Collect call.</span> <span>You collected.</span></p>
           <button class="pill again" type="button">Sing another</button>
         </div>
       </div>
@@ -125,6 +125,7 @@ function start() {
   const waves = new Waves(root.querySelector<HTMLCanvasElement>('.waves')!, clock);
   const cast = new Cast(root.querySelector<HTMLElement>('.cast')!, singerCanvas, clock, (machine) => void begin(machine));
   const amount = root.querySelector<HTMLElement>('.amount')!;
+  const receivedLine = root.querySelector<HTMLElement>('.received-line')!;
   const status = root.querySelector<HTMLElement>('.status')!;
   const showWords = root.querySelector<HTMLElement>('.show-words')!;
   const warpLayer = root.querySelector<HTMLCanvasElement>('.warp-layer')!;
@@ -135,24 +136,18 @@ function start() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let singer: Machine = MACHINES[0]!; // the machine tapped last: it sings, and Sing another has it sing again
 
-  // The caught screen's coin is the phone's: the same ball, turning into the same pale coin.
-  // It is made when a song is caught and thrown away when the next one starts.
+  // The caught screen's coin matches the phone's pixel gold coin.
   const coinHost = root.querySelector<HTMLElement>('.coin')!;
-  let coin: Orb | null = null;
+  let coin: PixelCoin | null = null;
   let coinShown = false;
-  let coinMade = 0;
   function showCoin(on: boolean) {
     if (on === coinShown) return;
     coinShown = on;
-    const made = ++coinMade;
     coin?.destroy();
     coin = null;
     if (!on) return;
-    void makeOrb(coinHost, () => ({ level: 0, kick: 0 })).then((o) => {
-      if (made !== coinMade) return o?.destroy();
-      coin = o;
-      o?.look('caught');
-    });
+    coin = makePixelCoin(coinHost);
+    coin.turn();
   }
 
   // The machine as large as its side of the window lets it be (on a narrow window, the top of
@@ -171,6 +166,11 @@ function start() {
   const SINGING = ['Money’s', 'talking.', 'Hold your', 'phone close.'];
   const PRACTICE = ['Practice.', 'No coins', 'in this one.'];
   const GETTING = ['Getting', 'you a song.'];
+  const CAUGHT_LINES: Record<string, [string, string]> = {
+    payphone: ['Collect call.', 'You collected.'],
+    modem: ['Noisy line.', 'Clean cash.'],
+    computer: ['Soft chime.', 'Hard money.'],
+  };
   let words: string[] = [];
 
   type View = 'ready' | 'asking' | 'singing' | 'caught';
@@ -309,6 +309,12 @@ function start() {
       amount.querySelector('.n')!.textContent = String(c.sats);
       amount.style.setProperty('--chars', String(`₿${c.sats}`.length));
       amount.setAttribute('aria-label', satLabel(c.sats));
+      const [line1, line2] = CAUGHT_LINES[machine.id] ?? CAUGHT_LINES.payphone!;
+      receivedLine.replaceChildren(
+        Object.assign(document.createElement('span'), { textContent: line1 }),
+        ' ',
+        Object.assign(document.createElement('span'), { textContent: line2 }),
+      );
       backdrop.caught();
       bells.settle();
       speakers(ctx, render(machine.caught.sounds, ctx.sampleRate, machine.caught.seconds)).start();

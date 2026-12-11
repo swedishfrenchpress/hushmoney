@@ -1,11 +1,8 @@
 import '../style.css';
 import { NetworkError, normalizeProofAmounts } from '@cashu/cashu-ts';
-import { audio, playTune } from '../bell';
 import { btc } from '../btc';
-import { songTune } from '../melody';
-import { ladder } from '../tuneLadder';
 import { DestinationError, nameOf, parseDestination, type Destination } from '../../shared/destination';
-import { MINTS, fromHex, packSong, unpackSong, type Song } from '../../shared/song';
+import { MINTS, fromHex, unpackSong, type Song } from '../../shared/song';
 import { air, type AirSong } from '../air';
 import { api } from '../api';
 import { BLOCK, decoder, warmGgwave, type Decoder } from '../ggwave';
@@ -47,10 +44,6 @@ root.innerHTML = `
   <p class="note main" role="status"></p>
   <p class="note desk">This is the phone's page. The song plays from <a href="/">the laptop's</a>.</p>
   <a class="quiet how-link" href="/how">How it works</a>
-  <div class="keepsake" hidden>
-    <svg class="kladder" viewBox="0 0 300 96" role="img" aria-label="The tune of your song"></svg>
-    <button class="quiet hear" type="button">Hear your song</button>
-  </div>
   <div class="actions main" hidden>
     <a class="pill primary open" href="#">Open in Cashu.me</a>
     <button class="pill copy" type="button">Copy</button>
@@ -98,8 +91,6 @@ const face = $('.face');
 const note = $('.note.main');
 const pill = $<HTMLButtonElement>('.balance');
 const actions = $('.actions.main');
-const keepsake = $('.keepsake');
-const kladder = root.querySelector<SVGSVGElement>('.kladder')!;
 const again = $<HTMLButtonElement>('.again', actions);
 const sheet = $<HTMLDialogElement>('.sheet');
 const lnForm = $<HTMLFormElement>('.ln', sheet);
@@ -113,8 +104,6 @@ const IDLE = 'It listens for the laptop\'s song. Nothing is recorded.';
 const WEB_WALLET = 'https://wallet.cashu.me/';
 const FACES: Record<State, string> = { idle: 'Tap to listen', listening: 'Listening…', heard: 'Hearing something…', catching: 'Catching…', sending: 'Sending…', caught: '', landed: '' };
 let state: State = 'idle';
-// The tune of the song just caught, which this phone can show and play again.
-let lastTune: number[] | null = null;
 const buzz = (pattern: number | number[]) => {
   try {
     navigator.vibrate?.(pattern);
@@ -142,7 +131,6 @@ function show(next: State, text = '', bad = false, mood?: Look) {
   note.classList.toggle('bad', bad);
   note.classList.remove('waiting');
   actions.hidden = next !== 'caught' && next !== 'landed';
-  keepsake.hidden = !lastTune || (next !== 'caught' && next !== 'landed');
   // Once it's landed there's nothing left here to send, only another song to catch.
   for (const a of actions.querySelectorAll<HTMLElement>('.open, .copy, .nowallet')) a.hidden = next === 'landed';
   again.className = next === 'landed' ? 'pill primary again' : 'pill again';
@@ -293,17 +281,6 @@ function showLanded(sats: number, text = `₿${sats} landed in your wallet.`) {
   for (let i = 0; i < 3; i++) setTimeout(() => ring(0.5, true), i * 150);
 }
 
-function drawKeepsake(lit = -1) {
-  if (lastTune) kladder.innerHTML = ladder(lastTune, 300, 96, lit);
-}
-
-$('.hear', keepsake).addEventListener('click', () => {
-  if (!lastTune) return;
-  audio();
-  playTune(lastTune, (i) => drawKeepsake(i));
-  setTimeout(() => drawKeepsake(), lastTune.length * 220 + 400);
-});
-
 async function caught(song: Song) {
   stop?.();
   show('catching');
@@ -311,8 +288,6 @@ async function caught(song: Song) {
     const result = await wallet.catch(song);
     refresh();
     if (result.status === 'gone') return show('idle', 'Someone got there first. Hush.', false, 'gone');
-    lastTune = songTune(packSong(song.mint, song.seed));
-    drawKeepsake();
     showCaught(result.sats);
     buzz([30, 50, 70]);
     void forward();

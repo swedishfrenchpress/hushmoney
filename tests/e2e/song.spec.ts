@@ -26,9 +26,8 @@ test('the laptop sings, a phone hears it through its mic and claims it, and the 
     // Someone with no wallet app has a way on too.
     await expect(phone.getByRole('link', { name: 'Open the web wallet' })).toBeVisible();
     await expect(phone.locator('.balance')).toHaveText(`₿${sats}`);
-    // The keepsake: the song's own tune, and a way to hear it.
-    await expect(phone.locator('.keepsake .tdot')).toHaveCount(7);
-    await expect(phone.getByRole('button', { name: 'Hear your song' })).toBeVisible();
+    await expect(phone.locator('.ear .amount')).toContainText('21');
+    await expect(phone.getByRole('link', { name: 'Open in Cashu.me' })).toBeVisible();
 
     await expect(laptop.locator('.status')).toHaveText('Caught.', { timeout: 15_000 });
     expect(loads, 'the laptop page never reloads').toBe(1);

@@ -2,7 +2,7 @@ import '../style.css';
 import { bell, playTune } from '../bell';
 import { btc } from '../btc';
 import { footer } from '../footer';
-import { makeOrb } from '../listen/orb';
+import { makePixelCoin } from '../coin';
 import { degreeHz, NOTE_NAMES, tune } from '../melody';
 import { ladder as ladderMarkup } from '../tuneLadder';
 
@@ -175,16 +175,13 @@ setMode(location.hash === '#advanced' ? 'advanced' : 'simple', false);
 
 footer(root);
 
-// Chapter 4's coin is the listener app's silver coin: it turns over once when it scrolls into view.
-// Without WebGL, or with reduced motion, the flat silver disc stays.
+// Chapter 4's coin matches the listener app's pixel gold coin: it turns over once when it scrolls into view.
 const coin = root.querySelector<HTMLElement>('.coin')!;
-void makeOrb(coin, () => ({ level: 0, kick: 0 }), { faceted: false }).then((orb) => {
-  if (!orb) return;
-  const seen = new IntersectionObserver(([e]) => {
-    if (!e?.isIntersecting) return;
-    seen.disconnect();
-    orb.look('caught');
-    coin.classList.add('turned');
-  }, { threshold: 0.6 });
-  seen.observe(coin);
-});
+const pixelCoin = makePixelCoin(coin);
+const seen = new IntersectionObserver(([e]) => {
+  if (!e?.isIntersecting) return;
+  seen.disconnect();
+  pixelCoin.turn();
+  coin.classList.add('turned');
+}, { threshold: 0.6 });
+seen.observe(coin);

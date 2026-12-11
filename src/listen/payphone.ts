@@ -1,3 +1,4 @@
+import { coinGlint, drawPixelCoinDisc } from '../coin';
 import type { Look, Sound } from './orb';
 
 // The phone listener's pixel-art payphone: the receiving end of the laptop's payphone.
@@ -261,22 +262,6 @@ function drawPixelCord(g: CanvasRenderingContext2D, x0: number, y0: number, x1: 
   }
 }
 
-function drawPixelCoinDisc(g: CanvasRenderingContext2D, cx: number, cy: number, radiusPx: number, cell: number) {
-  const rCells = Math.max(5, Math.round(radiusPx / cell));
-  for (let gy = -rCells; gy <= rCells; gy++) {
-    for (let gx = -rCells; gx <= rCells; gx++) {
-      const d = Math.hypot(gx, gy);
-      if (d > rCells + 0.25) continue;
-      let col = PAL.GOLD;
-      if (d >= rCells - 0.7) col = PAL.LINE;
-      else if (d >= rCells - 1.6) col = gx + gy < 0 ? PAL.GOLD_HI : PAL.GOLD_LO;
-      else if (gx + gy < -rCells * 0.45) col = PAL.GOLD_HI;
-      g.fillStyle = col;
-      g.fillRect(Math.round(cx + gx * cell - cell / 2), Math.round(cy + gy * cell - cell / 2), Math.ceil(cell), Math.ceil(cell));
-    }
-  }
-}
-
 export interface PayphoneListener {
   look(next: Look): void;
   destroy(): void;
@@ -320,21 +305,23 @@ export function makePayphone(
 
   const onDown = (e: PointerEvent) => {
     if (dragging || currentLook === 'catching' || currentLook === 'sending' || isCaught(currentLook)) return;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width) return;
+    const hRect = host.getBoundingClientRect();
+    if (!hRect.width) return;
+    const sx = hRect.left + hRect.width * 0.5;
+    const sy = hRect.top + hRect.height * 0.5;
     dragging = true;
     pointerId = e.pointerId;
-    downX = dragX = e.clientX - rect.left;
-    downY = dragY = e.clientY - rect.top;
+    downX = dragX = e.clientX - sx;
+    downY = dragY = e.clientY - sy;
     downT = e.timeStamp;
     host.setPointerCapture(e.pointerId);
   };
 
   const onMove = (e: PointerEvent) => {
     if (!dragging || e.pointerId !== pointerId) return;
-    const rect = canvas.getBoundingClientRect();
-    dragX = e.clientX - rect.left;
-    dragY = e.clientY - rect.top;
+    const hRect = host.getBoundingClientRect();
+    dragX = e.clientX - (hRect.left + hRect.width * 0.5);
+    dragY = e.clientY - (hRect.top + hRect.height * 0.5);
     if (Math.hypot(dragX - downX, dragY - downY) >= 10) host.classList.add('grabbing');
     if (still.matches) draw(performance.now());
   };
@@ -395,14 +382,19 @@ export function makePayphone(
 
       const W = rect.width;
       const H = rect.height;
-      const baseScale = Math.max(3, Math.floor(Math.min(W * 0.56, H * 0.42) / 64));
-      const macroScale = Math.min(11.5, Math.min(W * 0.48, innerWidth * 0.48) / 16, (H * 0.62) / 34);
+      const hRect = host.getBoundingClientRect();
+      const stageX = hRect.left + hRect.width * 0.5 - rect.left;
+      const stageY = hRect.top + hRect.height * 0.5 - rect.top;
+      const stageW = Math.min(W, 440);
+      const stageH = Math.max(420, Math.min(560, H * 0.64));
+      const baseScale = Math.max(3, Math.floor(Math.min(stageW * 0.56, stageH * 0.42) / 64));
+      const macroScale = Math.min(11.5, Math.min(stageW * 0.48, innerWidth * 0.48) / 16, (stageH * 0.62) / 34);
       const restBodyW = 40 * baseScale;
       const restBodyH = 63 * baseScale;
-      const restBodyX = W * 0.56 - restBodyW * 0.5;
-      const restBodyY = H * 0.5 - restBodyH * 0.5;
+      const restBodyX = stageW * 0.06 - restBodyW * 0.5;
+      const restBodyY = -restBodyH * 0.5;
       restPos = { x: restBodyX - 8 * baseScale, y: restBodyY + 29 * baseScale };
-      listenPos = { x: W * 0.5, y: H * 0.4 };
+      listenPos = { x: 0, y: -stageH * 0.1 };
 
       if (!initialized) {
         hxSp.v = restPos.x;
@@ -433,11 +425,13 @@ export function makePayphone(
         const anchorY = restBodyY + 56 * baseScale;
         const dx = dragX - anchorX;
         const dy = dragY - anchorY;
-        const maxReach = Math.min(230, W * 0.62);
+        const maxReach = Math.min(260, stageW * 0.68);
         const d = Math.hypot(dx, dy) || 1;
-        const clamped = d > maxReach ? maxReach + (d - maxReach) * 0.22 : d;
+        const clamped = d > maxReach ? maxReach + (d - maxReach) * 0.25 : d;
         targetX = anchorX + (dx / d) * clamped;
-        targetY = Math.max(36, Math.min(H - 36, anchorY + (dy / d) * clamped));
+        const minRelY = 48 - stageY;
+        const maxRelY = H - 48 - stageY;
+        targetY = Math.max(minRelY, Math.min(maxRelY, anchorY + (dy / d) * clamped));
       }
 
       const dragLift = Math.min(1, Math.hypot(hxSp.v - restPos.x, hySp.v - restPos.y) / 86);
@@ -475,8 +469,8 @@ export function makePayphone(
       const bodyScale = baseScale * (1 - L * 0.16 - C * 0.18);
       const bodyW = 40 * bodyScale;
       const bodyH = 63 * bodyScale;
-      const bodyX = W * 0.56 - bodyW * 0.5 + L * 22;
-      const bodyY = H * 0.5 - bodyH * 0.5 + L * 18;
+      const bodyX = stageX + stageW * 0.06 - bodyW * 0.5 + L * 22;
+      const bodyY = stageY - bodyH * 0.5 + L * 18;
 
       const lcdText =
         currentLook === 'gone'
@@ -509,8 +503,8 @@ export function makePayphone(
       // Subtle idle bob invites dragging; drops away under reduced motion.
       const idleBob = !dragging && currentLook === 'idle' && !still.matches ? Math.sin(now / 580) * 2.5 : 0;
       const kickJolt = active && !still.matches ? snd.kick * 8 : 0;
-      const hx = hxSp.v;
-      const hy = hySp.v + idleBob - kickJolt;
+      const hx = stageX + hxSp.v;
+      const hy = stageY + hySp.v + idleBob - kickJolt;
       const tilt = still.matches ? -L * 0.18 : Math.max(-0.52, Math.min(0.52, hxSp.s * 0.0007 - L * 0.18));
 
       g.save();
@@ -537,9 +531,11 @@ export function makePayphone(
       // Caught / landed: chunky pixel gold coin rises cleanly centered behind `.face.amount`.
       if (C > 0.02) {
         const radius = Math.min(host.clientWidth, host.clientHeight) * 0.49 * Math.min(1, C);
-        const cx = bodyX + bodyW * 0.5 + (W * 0.5 - (bodyX + bodyW * 0.5)) * C;
-        const cy = bodyY + 14 * bodyScale + (H * 0.5 - (bodyY + 14 * bodyScale)) * C;
-        drawPixelCoinDisc(g, cx, cy, Math.max(12, radius), Math.max(4, baseScale));
+        const cx = bodyX + bodyW * 0.5 + (stageX - (bodyX + bodyW * 0.5)) * C;
+        const cy = bodyY + 14 * bodyScale + (stageY - (bodyY + 14 * bodyScale)) * C;
+        drawPixelCoinDisc(g, cx, cy, Math.max(12, radius), Math.max(4, baseScale), {
+          glint: still.matches ? -1 : coinGlint(now),
+        });
       }
     }
 
@@ -560,6 +556,7 @@ export function makePayphone(
   document.addEventListener('visibilitychange', onVis);
   still.addEventListener('change', startLoop);
   addEventListener('resize', onResize);
+  addEventListener('scroll', onResize, { passive: true });
   startLoop();
 
   return {
@@ -572,6 +569,7 @@ export function makePayphone(
       document.removeEventListener('visibilitychange', onVis);
       still.removeEventListener('change', startLoop);
       removeEventListener('resize', onResize);
+      removeEventListener('scroll', onResize);
       host.removeEventListener('pointerdown', onDown);
       host.removeEventListener('pointermove', onMove);
       host.removeEventListener('pointerup', onUp);
