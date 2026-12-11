@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { CAPTURE_AUDIO, phoneBrowser, phonePage, writeWav } from './support';
 
-// The design branch's own promises: a real 3D orb that moves through every
-// state of a catch, a flat disc when motion is reduced, and machines that sing.
+// The design branch's own promises: a pixel payphone on the listener that pulls off
+// its hook through every state of a catch, stays still under reduced motion, and
+// machines that sing with warped words beside them.
 
-test('the orb loads, and a sung song takes it through heard, catching and caught', async ({ page: laptop }) => {
+test('the payphone loads, and a sung song takes it through heard, catching and caught', async ({ page: laptop }) => {
   await laptop.addInitScript(CAPTURE_AUDIO);
   await laptop.goto('/');
   await laptop.getByRole('button', { name: 'Modem' }).click();
@@ -16,7 +17,7 @@ test('the orb loads, and a sung song takes it through heard, catching and caught
   const browser = await phoneBrowser({ wav });
   try {
     const phone = await phonePage(browser);
-    await expect(phone.locator('.ear.gl canvas.orb')).toBeAttached({ timeout: 15_000 });
+    await expect(phone.locator('.ear.payphone-on canvas.payphone')).toBeAttached({ timeout: 15_000 });
     await phone.evaluate(() => {
       const w = window as unknown as { __states: string[] };
       w.__states = [];
@@ -34,15 +35,14 @@ test('the orb loads, and a sung song takes it through heard, catching and caught
   }
 });
 
-test('with reduced motion the flat disc stands in for the 3D orb', async () => {
+test('with reduced motion the pixel payphone renders still without WebGL', async () => {
   const browser = await phoneBrowser({});
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce', baseURL: 'http://localhost:5193' });
     const phone = await context.newPage();
     await phone.goto('/listen');
-    await phone.waitForTimeout(1500);
-    await expect(phone.locator('.ear')).not.toHaveClass(/gl/);
-    await expect(phone.locator('.ear .disc')).toBeVisible();
+    await phone.waitForTimeout(800);
+    await expect(phone.locator('.ear.payphone-on canvas.payphone')).toBeVisible();
     await expect(phone.locator('canvas.orb')).toHaveCount(0);
   } finally {
     await browser.close();

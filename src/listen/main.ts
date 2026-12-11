@@ -12,7 +12,8 @@ import { BLOCK, decoder, warmGgwave, type Decoder } from '../ggwave';
 import { sendToRequest } from './forward';
 import { Lightning, MIN_LIGHTNING, type LnOp } from './lightning';
 import { openMic, type Mic } from './mic';
-import { makeOrb, type Look, type Orb, type Sound } from './orb';
+import type { Look, Sound } from './orb';
+import { makePayphone, type PayphoneListener } from './payphone';
 import { Vault, VaultError } from './vault';
 import { PhoneWallet } from './wallet';
 
@@ -122,7 +123,7 @@ const buzz = (pattern: number | number[]) => {
   }
 };
 let stop: (() => void) | null = null;
-let orb: Orb | null = null;
+let phoneArt: PayphoneListener | null = null;
 // The room right now, for the orb, the rings and the glow: how loud, and how
 // sudden (a chirp or a beat is the level jumping above where it's been lately).
 const sound: Sound = { level: 0, kick: 0 };
@@ -134,7 +135,7 @@ function show(next: State, text = '', bad = false, mood?: Look) {
   const look = mood ?? next;
   ear.dataset.state = next;
   ear.dataset.look = look;
-  orb?.look(look);
+  phoneArt?.look(look);
   face.className = 'face label';
   face.textContent = FACES[next];
   note.textContent = text || (next === 'idle' ? IDLE : '');
@@ -633,11 +634,19 @@ show('idle');
 refresh();
 showGear();
 warmGgwave();
-// The 3D orb arrives when it's ready; until then, and without WebGL, the flat disc stands in.
-void makeOrb(ear, () => sound).then((o) => {
-  orb = o;
-  orb?.look((ear.dataset.look as Look | undefined) ?? 'idle');
+// The pixel payphone: drag the handset off its hook (or tap) to pull it forward and listen.
+phoneArt = makePayphone(ear, () => sound, {
+  onPickUp: () => {
+    if (state === 'idle') void listen();
+  },
+  onHangUp: () => {
+    if (state === 'listening' || state === 'heard') {
+      stop?.();
+      show('idle');
+    }
+  },
 });
+phoneArt.look((ear.dataset.look as Look | undefined) ?? 'idle');
 void wallet.load().catch(() => {});
 void resume();
 

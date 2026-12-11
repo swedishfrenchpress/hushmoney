@@ -16,6 +16,7 @@ import { splitTitle } from './letters';
 import { pyramid } from './pyramid';
 import { TitleBells } from './titlebells';
 import { scoreOf } from './score';
+import { AcousticWarp } from './warp';
 import { Waves } from './waves';
 import { MACHINES } from './machines';
 import { Cast } from './machines/cast';
@@ -75,8 +76,9 @@ function start() {
           ${qr(listenUrl)}
         </div>
         <div class="show-words">
+          <canvas class="warp-layer" aria-hidden="true"></canvas>
           <p class="show-note" role="status"></p>
-          <button class="pill stop" type="button">Stop</button>
+          <button class="pill stop" type="button" aria-label="Stop"><span class="stop-sq" aria-hidden="true"></span></button>
         </div>
       </div>
       <div class="steps reveal">
@@ -124,8 +126,12 @@ function start() {
   const cast = new Cast(root.querySelector<HTMLElement>('.cast')!, singerCanvas, clock, (machine) => void begin(machine));
   const amount = root.querySelector<HTMLElement>('.amount')!;
   const status = root.querySelector<HTMLElement>('.status')!;
+  const showWords = root.querySelector<HTMLElement>('.show-words')!;
+  const warpLayer = root.querySelector<HTMLCanvasElement>('.warp-layer')!;
   const showNote = root.querySelector<HTMLElement>('.show-note')!;
   const stopButton = root.querySelector<HTMLButtonElement>('.stop')!;
+  const warp = new AcousticWarp(showWords, warpLayer, showNote, stopButton);
+  waves.watch((snap) => warp.draw(snap));
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let singer: Machine = MACHINES[0]!; // the machine tapped last: it sings, and Sing another has it sing again
 
@@ -180,14 +186,20 @@ function start() {
     stopButton.disabled = next !== 'singing';
     if (taken(next)) {
       pyramid(showNote, next === 'asking' ? GETTING : words);
-      if (swapWords && !still) showNote.animate([{ opacity: 0.35, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+      const swapTarget = showWords.classList.contains('warped') ? warpLayer : showNote;
+      if (swapWords && !still) swapTarget.animate([{ opacity: 0.35, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 180, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
     } else showNote.replaceChildren();
     // Before a song: the one thing that makes it fail, said where the machines are.
     status.textContent = next === 'singing' ? words.join(' ') : text || (next === 'ready' ? 'Volume up, no headphones.' : '');
     status.classList.toggle('bad', bad);
     if (taken(next)) fit();
+    warp.sync(taken(next));
   }
-  addEventListener('resize', () => taken(root.dataset.view) && pyramid(showNote, root.dataset.view === 'asking' ? GETTING : words));
+  addEventListener('resize', () => {
+    if (!taken(root.dataset.view)) return;
+    pyramid(showNote, root.dataset.view === 'asking' ? GETTING : words);
+    warp.sync(true);
+  });
 
   // The tapped machine grows from its place in the row to the middle of the screen, and goes
   // back the same way: the browser moves one picture into the other. Where it can't, or with

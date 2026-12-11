@@ -36,13 +36,22 @@ function signal(play: Play, beats: Beat[], seconds: number): Float32Array {
   return out.map((v) => Math.sign(v) * Math.min(1, Math.abs(v) / FULL) ** 0.6);
 }
 
+export interface WaveSnapshot {
+  rings: Float32Array;
+  from: { x: number; y: number };
+  cell: number;
+  active: boolean;
+}
+
 export class Waves {
   private loops: { at: number; seconds: number; signal: Float32Array }[] = [];
   private cell = 6; // CSS pixels to one of the drawing's
   private from = { x: 0.5, y: 0.5 }; // where the sound leaves from, in CSS pixels of the canvas
   private far: Uint16Array = new Uint16Array(0); // every pixel's distance from there, in pixels of the drawing
+  private pressure = new Float32Array(0); // continuous signed pressure per cell distance, shared with warp.ts
   private placed = '';
   private still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private onTick: ((snap: WaveSnapshot) => void) | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -62,8 +71,15 @@ export class Waves {
     this.loops = [...this.loops.slice(-1), { at, seconds, signal: signal(play, beats, seconds) }];
   }
 
+  // Lets another layer (the warped words and stop icon) ride the exact same rings on the same frame.
+  watch(fn: (snap: WaveSnapshot) => void) {
+    this.onTick = fn;
+  }
+
   rest() {
     this.loops = [];
+    this.pressure.fill(0);
+    this.onTick?.({ rings: this.pressure, from: this.from, cell: this.cell, active: false });
   }
 
   private tick = () => {
@@ -82,13 +98,20 @@ export class Waves {
       const cy = this.from.y / this.cell;
       for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) this.far[y * w + x] = Math.round(Math.hypot(x + 0.5 - cx, y + 0.5 - cy));
     }
-    if (!this.loops.length) return g.clearRect(0, 0, w, h);
+    if (!this.loops.length) {
+      g.clearRect(0, 0, w, h);
+      this.pressure.fill(0);
+      this.onTick?.({ rings: this.pressure, from: this.from, cell: this.cell, active: false });
+      return;
+    }
 
     // The ring at each distance: 0 for still air, 1 and 2 for a crest, 3 and 4 for a trough, faint and strong.
     const now = this.clock();
     const reach = Math.hypot(w, h);
-    const rings = new Uint8Array(Math.ceil(reach) + 2);
-    for (let r = 0; r < rings.length; r++) {
+    const len = Math.ceil(reach) + 2;
+    const rings = new Uint8Array(len);
+    if (this.pressure.length !== len) this.pressure = new Float32Array(len);
+    for (let r = 0; r < len; r++) {
       const left = now - (r * this.cell) / SPEED; // when the sound now at this distance was made
       let v = 0;
       for (const loop of this.loops) {
@@ -96,6 +119,7 @@ export class Waves {
         if (i >= 0 && i < loop.signal.length) v += loop.signal[i]!;
       }
       v *= Math.max(0, 1 - r / reach); // fainter with distance
+      this.pressure[r] = v;
       rings[r] = Math.abs(v) < 0.16 ? 0 : (v > 0 ? 1 : 3) + (Math.abs(v) > 0.45 ? 1 : 0);
     }
     const image = g.createImageData(w, h);
@@ -109,5 +133,6 @@ export class Waves {
       image.data[i * 4 + 3] = SOLID[ring]!;
     }
     g.putImageData(image, 0, 0);
+    this.onTick?.({ rings: this.pressure, from: this.from, cell: this.cell, active: true });
   };
 }

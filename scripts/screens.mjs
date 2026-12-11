@@ -96,7 +96,7 @@ async function step(name, fn) {
     console.log(`  FAILED ${name}: ${String(e?.message ?? e).split('\n')[0]}`);
   }
 }
-const orbReady = (page) => page.waitForSelector('.ear.gl', { timeout: 15_000 }).catch(() => null);
+const orbReady = (page) => page.waitForSelector('.ear.payphone-on, .ear.gl', { timeout: 15_000 }).catch(() => null);
 
 try {
   console.log('phone');

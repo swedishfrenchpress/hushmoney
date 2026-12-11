@@ -566,14 +566,41 @@ body:has(#sing) {
   view-transition-name: machine;
 }
 
-/* The words and the button under them, one group on one left edge. The words are a pyramid
-   set against that edge: pyramid.ts sizes each line so the right side steps out evenly. */
+/* The words and the circular stop icon under them, one group on one left edge.
+   warp.ts refracts both radially along the passing sound rings while keeping the real DOM live. */
 #sing .show-words {
   position: relative;
   display: grid;
   justify-items: start;
   gap: clamp(20px, 3vh, 32px);
   width: 100%;
+}
+
+#sing .warp-layer {
+  position: absolute;
+  inset: -40px -56px;
+  width: calc(100% + 112px);
+  height: calc(100% + 80px);
+  pointer-events: none;
+  display: none;
+}
+
+#sing .show-words.warped .warp-layer {
+  display: block;
+}
+
+#sing .show-words.warped .show-note {
+  color: transparent;
+}
+
+#sing .show-words.warped .stop {
+  background: transparent;
+  box-shadow: none;
+  color: transparent;
+}
+
+#sing .show-words.warped .stop .stop-sq {
+  opacity: 0;
 }
 
 #sing .show-note span {
@@ -592,13 +619,24 @@ body:has(#sing) {
   text-transform: uppercase;
 }
 
-/* The same size as the caught screen's button. */
+/* Circular stop icon button that distorts alongside the pyramid words. */
 #sing .show .stop {
-  min-height: 2.8em;
-  padding: 0 1.3em;
-  font-size: clamp(17px, 1.25vw, 24px);
-  font-weight: 600;
+  position: relative;
+  z-index: 1;
+  width: clamp(56px, 4.6vw, 72px);
+  height: clamp(56px, 4.6vw, 72px);
+  min-height: 56px;
+  padding: 0;
+  border-radius: 50%;
   cursor: pointer;
+}
+
+#sing .show .stop .stop-sq {
+  display: block;
+  width: 31%;
+  height: 31%;
+  border-radius: 3px;
+  background: currentColor;
 }
 
 /* For a phone that isn't listening yet: step 1's code, moved up into the corner, with a line
@@ -1185,7 +1223,8 @@ body:has(#how) {
 }
 
 .ear .disc,
-.ear .orb {
+.ear .orb,
+.ear .payphone {
   position: absolute;
   z-index: 1;
   left: 50%;
@@ -1201,6 +1240,28 @@ body:has(#how) {
   border-radius: 0;
 }
 
+.ear .payphone {
+  width: min(100vw, 440px);
+  height: clamp(420px, 64svh, 560px);
+  border-radius: 0;
+  image-rendering: pixelated;
+}
+
+.ear.payphone-on {
+  touch-action: none;
+  cursor: grab;
+}
+
+.ear.payphone-on.grabbing {
+  cursor: grabbing;
+  transform: none;
+}
+
+.ear.gl .disc,
+.ear.payphone-on .disc {
+  display: none;
+}
+
 .ear .disc {
   width: 100%;
   height: 100%;
@@ -1213,10 +1274,6 @@ body:has(#how) {
     0 30px 60px rgb(0 0 0 / 0.5);
   transition: filter 260ms var(--ease-out);
   animation: breathe 4.8s ease-in-out infinite;
-}
-
-.ear.gl .disc {
-  display: none;
 }
 
 @keyframes breathe {
@@ -1902,12 +1959,19 @@ body:has(#listen) {
   margin: 64px 0 0;
   text-align: center;
   font-family: var(--display);
-  /* As wide as a phone allows; on a wide screen the height holds it back, so the orb stays in view. */
+  /* As wide as a phone allows; on a wide screen the height holds it back, so the payphone stays in view. */
   font-size: min(calc((100vw - 32px) / 3.05), 20vh);
   font-weight: 700;
   line-height: 0.84;
   letter-spacing: -0.012em;
   text-transform: uppercase;
+  transition: opacity 240ms var(--ease-out);
+}
+
+#listen:has(.ear[data-state='listening']) .wordmark,
+#listen:has(.ear[data-state='heard']) .wordmark,
+#listen:has(.ear[data-state='catching']) .wordmark {
+  opacity: 0.22;
 }
 
 #listen .wordmark span {
